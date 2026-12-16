@@ -8,6 +8,7 @@ import 'dart:math' as math;
 import '../../models/kegiatan.dart';
 import '../../models/monitoring.dart';
 import '../../models/skema.dart';
+import '../../services/app_update_service.dart';
 import '../../services/kegiatan_service.dart';
 import '../../services/monitoring_service.dart';
 import '../../services/skema_service.dart';
@@ -136,6 +137,135 @@ class _PieChartPainter extends CustomPainter {
 // ============================================================================
 // HEADER (logo di-double-tap = masuk Admin)
 // ============================================================================
+Future<void> _checkForAppUpdate(BuildContext context) async {
+  final service = AppUpdateService();
+  var loadingDialogShown = false;
+  try {
+    unawaited(
+      showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => const AlertDialog(
+          content: Row(
+            children: [
+              CircularProgressIndicator(),
+              SizedBox(width: 16),
+              Expanded(child: Text('Memeriksa pembaruan...')),
+            ],
+          ),
+        ),
+      ),
+    );
+    loadingDialogShown = true;
+    final update = await service.checkForUpdate();
+    if (!context.mounted) return;
+    Navigator.of(context, rootNavigator: true).pop();
+    loadingDialogShown = false;
+
+    if (update == null) {
+      await showDialog<void>(
+        context: context,
+        builder: (_) => AlertDialog(
+          title: const Text('Aplikasi sudah terbaru'),
+          content: const Text('Tidak ada pembaruan yang tersedia.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('OK'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+
+    final shouldUpdate = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Pembaruan tersedia'),
+        content: Text(
+          'Versi ${update.version} tersedia. '
+          '${update.isWeb ? 'Muat ulang aplikasi untuk memakai versi terbaru?' : 'Unduh dan pasang sekarang?'}',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Nanti'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(update.isWeb ? 'Muat ulang' : 'Perbarui'),
+          ),
+        ],
+      ),
+    );
+    if (shouldUpdate != true || !context.mounted) return;
+
+    if (!update.isWeb) {
+      unawaited(
+        showDialog<void>(
+          context: context,
+          barrierDismissible: false,
+          builder: (_) => const AlertDialog(
+            content: Row(
+              children: [
+                CircularProgressIndicator(),
+                SizedBox(width: 16),
+                Expanded(child: Text('Mengunduh pembaruan...')),
+              ],
+            ),
+          ),
+        ),
+      );
+      loadingDialogShown = true;
+    }
+    final installerOpened = await service.installOrReload(update);
+    if (!context.mounted) return;
+    if (loadingDialogShown) {
+      Navigator.of(context, rootNavigator: true).pop();
+      loadingDialogShown = false;
+    }
+    if (!installerOpened) {
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Perlu izin pemasangan'),
+          content: const Text(
+            'Aktifkan “Izinkan dari sumber ini” pada pengaturan Android, '
+            'kembali ke aplikasi, lalu tekan ikon update lagi.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('OK'),
+            ),
+          ],
+        ),
+      );
+    }
+  } catch (e) {
+    if (!context.mounted) return;
+    if (loadingDialogShown) {
+      Navigator.of(context, rootNavigator: true).pop();
+    }
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Pembaruan gagal'),
+        content: Text('$e'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+  } finally {
+    service.dispose();
+  }
+}
+
 class Header extends StatelessWidget {
   const Header({super.key});
 
@@ -184,7 +314,15 @@ class Header extends StatelessWidget {
               size: 18,
             ),
           ),
-          const Icon(Icons.menu_rounded, color: Colors.white, size: 22),
+          IconButton(
+            tooltip: 'Periksa pembaruan',
+            onPressed: () => _checkForAppUpdate(context),
+            icon: const Icon(
+              Icons.system_update_alt_rounded,
+              color: Colors.white,
+              size: 22,
+            ),
+          ),
         ],
       ),
     );

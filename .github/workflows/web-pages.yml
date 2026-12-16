@@ -1,0 +1,58 @@
+name: Deploy web to GitHub Pages
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: true
+
+jobs:
+  build-and-deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Configure Firebase
+        env:
+          FIREBASE_OPTIONS_DART_BASE64: ${{ secrets.FIREBASE_OPTIONS_DART_BASE64 }}
+        run: |
+          set -euo pipefail
+          : "${FIREBASE_OPTIONS_DART_BASE64:?Missing Firebase config secret}"
+          printf '%s' "$FIREBASE_OPTIONS_DART_BASE64" | base64 --decode > lib/firebase_options.dart
+
+      - uses: actions/configure-pages@v5
+
+      - name: Build Flutter web
+        run: |
+          set -euo pipefail
+          APP_VERSION="$(sed -n 's/^version: *//p' pubspec.yaml | head -n 1)"
+          APP_VERSION="${APP_VERSION%%+*}"
+          flutter pub get
+          flutter build web --release --base-href "/ukk/" \
+            --dart-define="APP_VERSION=$APP_VERSION" \
+            --dart-define="APP_BUILD_NUMBER=$GITHUB_RUN_NUMBER"
+          printf '{"version":"%s","buildNumber":%s}\n' "$APP_VERSION" "$GITHUB_RUN_NUMBER" > build/web/update-manifest.json
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+
+      - id: deployment
+        uses: actions/deploy-pages@v4
