@@ -1,0 +1,516 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:excel/excel.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:google_fonts/google_fonts.dart';
+
+const _dark = Color(0xFF2B2559);
+const _accent = Color(0xFF6B6BF7);
+const _light = Color(0xFFEDEFF9);
+const _ink = Color(0xFF3B3663);
+const _muted = Color(0xFFA7AAC9);
+const _red = Color(0xFFE5484D);
+const _green = Color(0xFF4CAF50);
+
+class AdminUsers extends StatefulWidget {
+  const AdminUsers({super.key});
+
+  @override
+  State<AdminUsers> createState() => _AdminUsersState();
+}
+
+class _AdminUsersState extends State<AdminUsers> {
+  final _db = FirebaseFirestore.instance;
+
+  Future<void> _saveUser({
+    required String username,
+    required String password,
+    required String name,
+    required String role,
+    String nisn = '',
+    String kelas = '',
+  }) async {
+    final u = username.trim().toLowerCase();
+    if (u.isEmpty || password.trim().isEmpty) return;
+    await _db.collection('users').doc(u).set({
+      'username': u,
+      'password': password.trim(),
+      'name': name.trim().isEmpty ? u : name.trim(),
+      'role': role,
+      'nisn': nisn.trim(),
+      'kelas': kelas.trim(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
+
+    if (role == 'siswa') {
+      await _db
+          .collection('siswa')
+          .doc(nisn.trim().isEmpty ? u : nisn.trim())
+          .set({
+            'nisn': nisn.trim().isEmpty ? u : nisn.trim(),
+            'nama': name.trim().isEmpty ? u : name.trim(),
+            'kelas': kelas.trim(),
+            'password': password.trim(),
+            'progress': 45,
+          }, SetOptions(merge: true));
+    }
+  }
+
+  Future<void> _form() async {
+    final username = TextEditingController();
+    final password = TextEditingController(text: '1234');
+    final name = TextEditingController();
+    final nisn = TextEditingController();
+    final kelas = TextEditingController();
+    String role = 'siswa';
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text(
+            'Tambah Pengguna',
+            style: GoogleFonts.poppins(fontWeight: FontWeight.bold),
+          ),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DropdownButtonFormField<String>(
+                  initialValue: role,
+                  decoration: const InputDecoration(
+                    labelText: 'Role',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: const [
+                    DropdownMenuItem(value: 'admin', child: Text('Admin')),
+                    DropdownMenuItem(value: 'guru', child: Text('Guru')),
+                    DropdownMenuItem(value: 'siswa', child: Text('Siswa')),
+                  ],
+                  onChanged: (v) => setDialogState(() => role = v ?? 'siswa'),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: username,
+                  decoration: const InputDecoration(
+                    labelText: 'Username',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: password,
+                  decoration: const InputDecoration(
+                    labelText: 'Password',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: name,
+                  decoration: const InputDecoration(
+                    labelText: 'Nama',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                if (role == 'siswa') ...[
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: nisn,
+                    decoration: const InputDecoration(
+                      labelText: 'NISN',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: kelas,
+                    decoration: const InputDecoration(
+                      labelText: 'Kelas',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Batal'),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                if (username.text.trim().isEmpty ||
+                    password.text.trim().isEmpty) {
+                  return;
+                }
+                await _saveUser(
+                  username: username.text,
+                  password: password.text,
+                  name: name.text,
+                  role: role,
+                  nisn: nisn.text,
+                  kelas: kelas.text,
+                );
+                if (!dialogContext.mounted) return;
+                Navigator.pop(dialogContext);
+                if (!mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Pengguna berhasil disimpan'),
+                    backgroundColor: _green,
+                  ),
+                );
+              },
+              child: const Text('Simpan'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String _cellValue(dynamic value) {
+    if (value == null) return '';
+    if (value is TextCellValue) return value.value.text ?? '';
+    if (value is IntCellValue) return value.value.toString();
+    if (value is DoubleCellValue) {
+      final d = value.value;
+      return d == d.roundToDouble() ? d.toInt().toString() : d.toString();
+    }
+    if (value is num) return value.toString();
+    return value.toString();
+  }
+
+  Future<void> _importExcel() async {
+    final picked = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['xlsx', 'xls'],
+      withData: true,
+    );
+    if (picked == null || picked.files.isEmpty) return;
+    final bytes = picked.files.first.bytes;
+    if (bytes == null) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('File Excel tidak dapat dibaca'),
+          backgroundColor: _red,
+        ),
+      );
+      return;
+    }
+
+    try {
+      final excel = Excel.decodeBytes(bytes);
+      var imported = 0;
+      for (final sheet in excel.tables.values) {
+        if (sheet.rows.isEmpty) continue;
+        final header = sheet.rows.first;
+        final headerText = header
+            .map((cell) => _cellValue(cell?.value).trim().toLowerCase())
+            .toList();
+        final hasExpectedHeader =
+            headerText.length >= 3 &&
+            (headerText[0].contains('no') || headerText[0].contains('#')) &&
+            headerText[1].contains('nis') &&
+            headerText[2].contains('nama');
+        if (!hasExpectedHeader) continue;
+
+        for (var i = 1; i < sheet.rows.length; i++) {
+          final row = sheet.rows[i];
+          String getCell(int index) =>
+              index < row.length ? _cellValue(row[index]?.value) : '';
+          final nisn = getCell(1).trim();
+          final name = getCell(2).trim();
+          if (nisn.isEmpty || name.isEmpty) continue;
+
+          final username = name
+              .split(RegExp(r'\s+'))
+              .first
+              .toLowerCase()
+              .replaceAll(RegExp(r'[^a-z0-9_]'), '');
+          if (username.isEmpty) continue;
+
+          await _saveUser(
+            username: username,
+            password: nisn,
+            name: name,
+            role: 'siswa',
+            nisn: nisn,
+            kelas: '',
+          );
+          imported++;
+        }
+      }
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('$imported pengguna berhasil diimport'),
+          backgroundColor: _green,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal import Excel: $e'),
+          backgroundColor: _red,
+        ),
+      );
+    }
+  }
+
+  Future<void> _exportExcel() async {
+    try {
+      final snap = await _db.collection('users').get();
+      final excel = Excel.createExcel();
+      final sheet = excel['Daftar Siswa'];
+      excel.delete('Sheet1');
+
+      sheet.appendRow([
+        TextCellValue('No.'),
+        TextCellValue('NIS'),
+        TextCellValue('Nama Siswa'),
+      ]);
+
+      var number = 1;
+      var studentCount = 0;
+      for (final doc in snap.docs) {
+        final d = doc.data();
+        final role = (d['role'] ?? '').toString().toLowerCase();
+        if (role != 'siswa') continue;
+        sheet.appendRow([
+          IntCellValue(number),
+          TextCellValue((d['nisn'] ?? d['username'] ?? doc.id).toString()),
+          TextCellValue((d['name'] ?? d['nama'] ?? '').toString()),
+        ]);
+        number++;
+        studentCount++;
+      }
+
+      final bytes = excel.encode();
+      if (bytes == null) throw Exception('Gagal membuat file Excel');
+
+      String? path;
+      if (kIsWeb) {
+        path = await FilePicker.platform.saveFile(
+          dialogTitle: 'Simpan Format Pengguna',
+          fileName: 'format_daftar_siswa.xlsx',
+          bytes: Uint8List.fromList(bytes),
+          type: FileType.custom,
+          allowedExtensions: ['xlsx'],
+        );
+      } else {
+        try {
+          path = await const MethodChannel('app/export')
+              .invokeMethod<String>('saveExcel', {
+                'fileName': 'format_daftar_siswa.xlsx',
+                'bytes': Uint8List.fromList(bytes),
+              });
+        } on MissingPluginException {
+          throw Exception(
+            'Fitur penyimpanan Android belum aktif. Jalankan ulang aplikasi.',
+          );
+        }
+      }
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            path == null
+                ? 'Ekspor dibatalkan'
+                : '$studentCount siswa berhasil diekspor',
+          ),
+          backgroundColor: path == null ? _accent : _green,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal ekspor Excel: $e'),
+          backgroundColor: _red,
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: _light,
+      appBar: AppBar(
+        backgroundColor: _dark,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back, color: Colors.white),
+          onPressed: () => Navigator.pop(context),
+        ),
+        title: Text(
+          'Kelola Pengguna',
+          style: GoogleFonts.poppins(
+            color: Colors.white,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        centerTitle: true,
+      ),
+      body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: _db.collection('users').snapshots(),
+        builder: (context, snap) {
+          final users = snap.data?.docs ?? [];
+          return Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        onPressed: _form,
+                        icon: const Icon(Icons.person_add),
+                        label: Text(
+                          'Tambah',
+                          style: GoogleFonts.poppins(
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: _accent,
+                          foregroundColor: Colors.white,
+                          minimumSize: const Size.fromHeight(48),
+                          maximumSize: const Size(double.infinity, 48),
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _importExcel,
+                        icon: const Icon(Icons.file_upload),
+                        label: Text(
+                          'Import',
+                          style: GoogleFonts.poppins(
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: _green,
+                          minimumSize: const Size.fromHeight(48),
+                          maximumSize: const Size(double.infinity, 48),
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _exportExcel,
+                        icon: const Icon(Icons.file_download),
+                        label: Text(
+                          'Ekspor',
+                          style: GoogleFonts.poppins(
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: _accent,
+                          minimumSize: const Size.fromHeight(48),
+                          maximumSize: const Size(double.infinity, 48),
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: users.isEmpty
+                    ? Center(
+                        child: Text(
+                          'Belum ada pengguna',
+                          style: GoogleFonts.poppins(color: _muted),
+                        ),
+                      )
+                    : ListView.builder(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                        itemCount: users.length,
+                        itemBuilder: (context, i) {
+                          final d = users[i].data();
+                          final role = (d['role'] ?? '-').toString();
+                          return Container(
+                            margin: const EdgeInsets.only(bottom: 8),
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Row(
+                              children: [
+                                CircleAvatar(
+                                  backgroundColor: _accent.withValues(
+                                    alpha: 0.12,
+                                  ),
+                                  child: Icon(
+                                    role == 'admin'
+                                        ? Icons.admin_panel_settings
+                                        : role == 'guru'
+                                        ? Icons.school
+                                        : Icons.person,
+                                    color: _accent,
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        (d['name'] ??
+                                                d['nama'] ??
+                                                d['username'])
+                                            .toString(),
+                                        style: GoogleFonts.poppins(
+                                          fontWeight: FontWeight.bold,
+                                          color: _ink,
+                                        ),
+                                      ),
+                                      Text(
+                                        '${d['username']} • ${role.toUpperCase()}'
+                                        '${role == 'siswa' ? ' • ${d['nisn'] ?? ''}' : ''}',
+                                        style: GoogleFonts.poppins(
+                                          fontSize: 10,
+                                          color: _muted,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                IconButton(
+                                  tooltip: 'Hapus',
+                                  icon: const Icon(Icons.delete, color: _red),
+                                  onPressed: () => _db
+                                      .collection('users')
+                                      .doc(users[i].id)
+                                      .delete(),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
