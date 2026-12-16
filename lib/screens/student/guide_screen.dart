@@ -345,6 +345,11 @@ class _GuideDetailScreenState extends State<_GuideDetailScreen> {
                 )
               else
                 Stepper(
+                  // ✅ FIX SCROLL: matikan scroll internal Stepper agar gesture
+                  // diteruskan ke ListView luar. Tanpa ini, area langkah
+                  // "memakan" drag vertikal dan halaman tidak bisa digeser.
+                  physics: const NeverScrollableScrollPhysics(),
+                  type: StepperType.vertical,
                   currentStep: _currentStep,
                   onStepTapped: (step) => setState(() => _currentStep = step),
                   onStepContinue: () {
