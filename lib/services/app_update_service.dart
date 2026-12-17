@@ -98,12 +98,17 @@ class AppUpdateService {
   }
 
   Future<AppUpdateInfo?> _latestAndroidRelease() async {
+    final latestReleaseUrl = Uri.parse(
+      '$_githubReleaseApi?ts=${DateTime.now().millisecondsSinceEpoch}',
+    );
     final response = await _client.get(
-      Uri.parse(_githubReleaseApi),
+      latestReleaseUrl,
       headers: const {
         'Accept': 'application/vnd.github+json',
         'X-GitHub-Api-Version': '2022-11-28',
         'User-Agent': 'ukk-flutter-app',
+        'Cache-Control': 'no-cache',
+        'Pragma': 'no-cache',
       },
     );
     if (response.statusCode != 200) {
@@ -315,6 +320,9 @@ class AppUpdateService {
     String currentVersion,
     int currentBuild,
   ) {
+    if (latestBuild != currentBuild) {
+      return latestBuild > currentBuild;
+    }
     final latest = _versionParts(latestVersion);
     final current = _versionParts(currentVersion);
     for (var i = 0; i < 3; i++) {
