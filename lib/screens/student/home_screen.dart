@@ -138,138 +138,7 @@ class _PieChartPainter extends CustomPainter {
 // HEADER (logo di-double-tap = masuk Admin)
 // ============================================================================
 Future<void> _checkForAppUpdate(BuildContext context) async {
-  final service = AppUpdateService();
-  var loadingDialogShown = false;
-  try {
-    unawaited(
-      showDialog<void>(
-        context: context,
-        barrierDismissible: false,
-        builder: (_) => const AlertDialog(
-          content: Row(
-            children: [
-              CircularProgressIndicator(),
-              SizedBox(width: 16),
-              Expanded(child: Text('Memeriksa pembaruan...')),
-            ],
-          ),
-        ),
-      ),
-    );
-    loadingDialogShown = true;
-    final update = await service.checkForUpdate();
-    if (!context.mounted) return;
-    Navigator.of(context, rootNavigator: true).pop();
-    loadingDialogShown = false;
-
-    if (update == null) {
-      await showDialog<void>(
-        context: context,
-        builder: (_) => AlertDialog(
-          title: const Text('Aplikasi sudah terbaru'),
-          content: const Text('Tidak ada pembaruan yang tersedia.'),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('OK'),
-            ),
-          ],
-        ),
-      );
-      return;
-    }
-
-    final shouldUpdate = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Pembaruan tersedia'),
-        content: Text(
-          'Versi ${update.version} tersedia. '
-          '${update.isWeb ? 'Muat ulang aplikasi untuk memakai versi terbaru?' : 'Unduh dan pasang sekarang?'}',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Nanti'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(update.isWeb ? 'Muat ulang' : 'Perbarui'),
-          ),
-        ],
-      ),
-    );
-    if (shouldUpdate != true || !context.mounted) return;
-
-    if (!update.isWeb) {
-      unawaited(
-        showDialog<void>(
-          context: context,
-          barrierDismissible: false,
-          builder: (_) => const AlertDialog(
-            content: Row(
-              children: [
-                CircularProgressIndicator(),
-                SizedBox(width: 16),
-                Expanded(child: Text('Mengunduh pembaruan...')),
-              ],
-            ),
-          ),
-        ),
-      );
-      loadingDialogShown = true;
-    }
-    final installerOpened = await service.installOrReload(update);
-    if (!context.mounted) return;
-    if (loadingDialogShown) {
-      Navigator.of(context, rootNavigator: true).pop();
-      loadingDialogShown = false;
-    }
-    if (!installerOpened) {
-      await showDialog<void>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: const Text('Perlu izin pemasangan'),
-          content: const Text(
-            'Aktifkan “Izinkan dari sumber ini” pada pengaturan Android, '
-            'kembali ke aplikasi, lalu tekan ikon update lagi.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('OK'),
-            ),
-          ],
-        ),
-      );
-    }
-  } catch (e) {
-    if (!context.mounted) return;
-    if (loadingDialogShown) {
-      Navigator.of(context, rootNavigator: true).pop();
-    }
-    final message = e is UnsupportedError
-        ? e.message?.toString() ??
-              'Pembaruan belum tersedia untuk perangkat ini.'
-        : e is FormatException
-        ? 'Informasi pembaruan tidak valid.'
-        : 'Tidak dapat memeriksa pembaruan saat ini. Periksa koneksi internet lalu coba lagi.';
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Pembaruan gagal'),
-        content: Text(message),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('OK'),
-          ),
-        ],
-      ),
-    );
-  } finally {
-    service.dispose();
-  }
+  await AppUpdateService().checkAndPrompt(context);
 }
 
 class Header extends StatelessWidget {
@@ -967,7 +836,7 @@ class _AttendanceCount extends StatelessWidget {
   );
 }
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   final String studentName;
   final String studentNisn;
   const HomeScreen({
@@ -977,7 +846,30 @@ class HomeScreen extends StatelessWidget {
   });
 
   @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(
+        AppUpdateService().checkAndPrompt(
+          context,
+          showLoading: false,
+          showNoUpdateDialog: false,
+          showErrorDialog: false,
+        ),
+      );
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final studentName = widget.studentName;
+    final studentNisn = widget.studentNisn;
     final topPadding = MediaQuery.of(context).padding.top;
     final bottomPadding = MediaQuery.of(context).padding.bottom;
 
@@ -1715,7 +1607,7 @@ class HomeScreen extends StatelessWidget {
             ),
             SizedBox(height: 12 * scale),
             Text(
-              studentName,
+              widget.studentName,
               style: TextStyle(
                 fontSize: 16 * scale,
                 fontWeight: FontWeight.bold,
@@ -1724,11 +1616,11 @@ class HomeScreen extends StatelessWidget {
             ),
             SizedBox(height: 4 * scale),
             Text(
-              'NISN: $studentNisn',
+              'NISN: ${widget.studentNisn}',
               style: TextStyle(fontSize: 11 * scale, color: cMuted),
             ),
             SizedBox(height: 16 * scale),
-            _AttendanceCount(nisn: studentNisn, scale: scale),
+            _AttendanceCount(nisn: widget.studentNisn, scale: scale),
             SizedBox(height: 16 * scale),
             SizedBox(
               width: double.infinity,

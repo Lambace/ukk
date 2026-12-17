@@ -1,6 +1,8 @@
 import 'dart:convert';
+import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
@@ -158,6 +160,153 @@ class AppUpdateService {
           'path': path,
         }) ??
         false;
+  }
+
+  Future<void> checkAndPrompt(
+    BuildContext context, {
+    bool showLoading = true,
+    bool showNoUpdateDialog = true,
+    bool showErrorDialog = true,
+  }) async {
+    var loadingDialogShown = false;
+    try {
+      if (showLoading) {
+        unawaited(
+          showDialog<void>(
+            context: context,
+            barrierDismissible: false,
+            builder: (_) => const AlertDialog(
+              content: Row(
+                children: [
+                  CircularProgressIndicator(),
+                  SizedBox(width: 16),
+                  Expanded(child: Text('Memeriksa pembaruan...')),
+                ],
+              ),
+            ),
+          ),
+        );
+        loadingDialogShown = true;
+      }
+
+      final update = await checkForUpdate();
+      if (!context.mounted) return;
+      if (loadingDialogShown) {
+        Navigator.of(context, rootNavigator: true).pop();
+        loadingDialogShown = false;
+      }
+
+      if (update == null) {
+        if (showNoUpdateDialog) {
+          await showDialog<void>(
+            context: context,
+            builder: (_) => AlertDialog(
+              title: const Text('Aplikasi sudah terbaru'),
+              content: const Text('Tidak ada pembaruan yang tersedia.'),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('OK'),
+                ),
+              ],
+            ),
+          );
+        }
+        return;
+      }
+
+      final shouldUpdate = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Pembaruan tersedia'),
+          content: Text(
+            'Versi ${update.version} tersedia. '
+            '${update.isWeb ? 'Muat ulang aplikasi untuk memakai versi terbaru?' : 'Unduh dan pasang sekarang?'}',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Nanti'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(update.isWeb ? 'Muat ulang' : 'Perbarui'),
+            ),
+          ],
+        ),
+      );
+      if (shouldUpdate != true || !context.mounted) return;
+
+      if (!update.isWeb) {
+        unawaited(
+          showDialog<void>(
+            context: context,
+            barrierDismissible: false,
+            builder: (_) => const AlertDialog(
+              content: Row(
+                children: [
+                  CircularProgressIndicator(),
+                  SizedBox(width: 16),
+                  Expanded(child: Text('Mengunduh pembaruan...')),
+                ],
+              ),
+            ),
+          ),
+        );
+        loadingDialogShown = true;
+      }
+
+      final installerOpened = await installOrReload(update);
+      if (!context.mounted) return;
+      if (loadingDialogShown) {
+        Navigator.of(context, rootNavigator: true).pop();
+        loadingDialogShown = false;
+      }
+      if (!installerOpened) {
+        await showDialog<void>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Perlu izin pemasangan'),
+            content: const Text(
+              'Aktifkan “Izinkan dari sumber ini” pada pengaturan Android, '
+              'kembali ke aplikasi, lalu tekan ikon update lagi.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('OK'),
+              ),
+            ],
+          ),
+        );
+      }
+    } catch (e) {
+      if (!context.mounted) return;
+      if (loadingDialogShown) {
+        Navigator.of(context, rootNavigator: true).pop();
+      }
+      if (!showErrorDialog) return;
+
+      final message = e is UnsupportedError
+          ? e.message?.toString() ??
+                'Pembaruan belum tersedia untuk perangkat ini.'
+          : e is FormatException
+          ? 'Informasi pembaruan tidak valid.'
+          : 'Tidak dapat memeriksa pembaruan saat ini. Periksa koneksi internet lalu coba lagi.';
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Pembaruan gagal'),
+          content: Text(message),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('OK'),
+            ),
+          ],
+        ),
+      );
+    }
   }
 
   static bool _isNewer(

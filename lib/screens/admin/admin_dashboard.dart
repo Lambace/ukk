@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -13,6 +15,7 @@ import 'admin_users.dart';
 import 'admin_attendance_settings.dart';
 import 'admin_attendance_recap.dart';
 import '../login_screen.dart';
+import '../../services/app_update_service.dart';
 
 const cDark = Color(0xFF2B2559);
 const cDark2 = Color(0xFF38316E);
@@ -22,10 +25,31 @@ const cInk = Color(0xFF3B3663);
 const cMuted = Color(0xFFA7AAC9);
 const cShadow = Color(0xFFD3D7EE);
 
-class AdminDashboard extends StatelessWidget {
+class AdminDashboard extends StatefulWidget {
   final String role;
   final String name;
   const AdminDashboard({super.key, this.role = 'admin', this.name = 'Admin'});
+
+  @override
+  State<AdminDashboard> createState() => _AdminDashboardState();
+}
+
+class _AdminDashboardState extends State<AdminDashboard> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(
+        AppUpdateService().checkAndPrompt(
+          context,
+          showLoading: false,
+          showNoUpdateDialog: false,
+          showErrorDialog: false,
+        ),
+      );
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -34,7 +58,7 @@ class AdminDashboard extends StatelessWidget {
         .toDouble();
 
     final allModules = <Map<String, dynamic>>[
-      if (role == 'admin')
+      if (widget.role == 'admin')
         {
           'title': 'Kelola Pengguna',
           'desc': 'Tambah siswa/guru/admin dan import Excel',
@@ -42,7 +66,7 @@ class AdminDashboard extends StatelessWidget {
           'color': const Color(0xFF43A047),
           'page': const AdminUsers(),
         },
-      if (role == 'admin')
+      if (widget.role == 'admin')
         {
           'title': 'Lokasi & Jadwal Absensi',
           'desc': 'Atur titik lokasi, radius, dan jam absensi',
@@ -50,7 +74,7 @@ class AdminDashboard extends StatelessWidget {
           'color': const Color(0xFFE5484D),
           'page': const AdminAttendanceSettings(),
         },
-      if (role == 'admin')
+      if (widget.role == 'admin')
         {
           'title': 'Rekap Kehadiran Siswa',
           'desc': 'Lihat ringkasan dan riwayat absensi per NISN',
@@ -115,7 +139,7 @@ class AdminDashboard extends StatelessWidget {
         'page': const AdminKegiatan(),
       },
     ];
-    final modules = role == 'guru'
+    final modules = widget.role == 'guru'
         ? allModules
               .where((m) => m['title'] == 'Penilaian Ceklis Siswa')
               .toList()
@@ -136,6 +160,13 @@ class AdminDashboard extends StatelessWidget {
         ),
         centerTitle: true,
         actions: [
+          IconButton(
+            tooltip: 'Periksa pembaruan',
+            icon: const Icon(Icons.system_update_alt, color: Colors.white),
+            onPressed: () {
+              AppUpdateService().checkAndPrompt(context);
+            },
+          ),
           IconButton(
             tooltip: 'Keluar',
             icon: const Icon(Icons.logout, color: Colors.white),
@@ -176,9 +207,9 @@ class AdminDashboard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        role == 'guru'
-                            ? 'Selamat Datang, $name'
-                            : 'Selamat Datang, $name',
+                        widget.role == 'guru'
+                            ? 'Selamat Datang, ${widget.name}'
+                            : 'Selamat Datang, ${widget.name}',
                         style: GoogleFonts.poppins(
                           color: Colors.white,
                           fontSize: 16 * scale,
@@ -209,7 +240,19 @@ class AdminDashboard extends StatelessWidget {
             ),
           ),
           SizedBox(height: 12 * scale),
-          ...modules.map((m) => _moduleCard(context, m, scale)),
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              mainAxisSpacing: 12 * scale,
+              crossAxisSpacing: 12 * scale,
+              mainAxisExtent: 150 * scale,
+            ),
+            itemCount: modules.length,
+            itemBuilder: (context, index) =>
+                _moduleCard(context, modules[index], scale),
+          ),
         ],
       ),
     );
@@ -226,7 +269,6 @@ class AdminDashboard extends StatelessWidget {
         MaterialPageRoute(builder: (_) => m['page'] as Widget),
       ),
       child: Container(
-        margin: EdgeInsets.only(bottom: 12 * scale),
         padding: EdgeInsets.all(16 * scale),
         decoration: BoxDecoration(
           color: Colors.white,
@@ -239,46 +281,55 @@ class AdminDashboard extends StatelessWidget {
             ),
           ],
         ),
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Container(
-              width: 46 * scale,
-              height: 46 * scale,
-              decoration: BoxDecoration(
-                color: (m['color'] as Color).withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(12 * scale),
-              ),
-              child: Icon(
-                m['icon'] as IconData,
-                color: m['color'] as Color,
-                size: 24 * scale,
-              ),
-            ),
-            SizedBox(width: 14 * scale),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    m['title'] as String,
-                    style: GoogleFonts.poppins(
-                      fontSize: 14 * scale,
-                      fontWeight: FontWeight.bold,
-                      color: cInk,
-                    ),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 46 * scale,
+                  height: 46 * scale,
+                  decoration: BoxDecoration(
+                    color: (m['color'] as Color).withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(12 * scale),
                   ),
-                  SizedBox(height: 2 * scale),
-                  Text(
-                    m['desc'] as String,
-                    style: GoogleFonts.poppins(
-                      fontSize: 11 * scale,
-                      color: cMuted,
-                    ),
+                  child: Icon(
+                    m['icon'] as IconData,
+                    color: m['color'] as Color,
+                    size: 24 * scale,
                   ),
-                ],
-              ),
+                ),
+                const Spacer(),
+                Icon(Icons.chevron_right, color: cMuted, size: 20 * scale),
+              ],
             ),
-            Icon(Icons.chevron_right, color: cMuted, size: 20 * scale),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  m['title'] as String,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.poppins(
+                    fontSize: 13 * scale,
+                    fontWeight: FontWeight.bold,
+                    color: cInk,
+                  ),
+                ),
+                SizedBox(height: 4 * scale),
+                Text(
+                  m['desc'] as String,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.poppins(
+                    fontSize: 10 * scale,
+                    color: cMuted,
+                  ),
+                ),
+              ],
+            ),
           ],
         ),
       ),
