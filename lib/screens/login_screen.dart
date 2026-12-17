@@ -22,7 +22,12 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   void initState() {
     super.initState();
-    _auth.seedDefaultUsers().catchError((_) {});
+    _auth
+        .cleanupDotZeroUsers()
+        .then((_) {
+          return _auth.seedDefaultUsers();
+        })
+        .catchError((_) {});
   }
 
   @override

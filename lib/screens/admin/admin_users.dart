@@ -44,6 +44,65 @@ class _AdminUsersState extends State<AdminUsers> {
     _searchFocusNode.unfocus();
   }
 
+  Future<void> _deleteUser({
+    required String docId,
+    required Map<String, dynamic> data,
+  }) async {
+    final role = (data['role'] ?? '').toString().toLowerCase();
+    final name = (data['name'] ?? data['nama'] ?? docId).toString();
+    final nisn = (data['nisn'] ?? '').toString().trim();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Hapus pengguna'),
+        content: Text(
+          'Hapus $name dari database? Tindakan ini tidak dapat dibatalkan.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: _red,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    try {
+      final batch = _db.batch();
+      batch.delete(_db.collection('users').doc(docId));
+      if (role == 'siswa') {
+        final siswaId = nisn.isNotEmpty ? nisn : docId;
+        batch.delete(_db.collection('siswa').doc(siswaId));
+        batch.delete(_db.collection('attendance_devices').doc(siswaId));
+      }
+      await batch.commit();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('$name berhasil dihapus dari database'),
+          backgroundColor: _green,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal menghapus pengguna: $e'),
+          backgroundColor: _red,
+        ),
+      );
+    }
+  }
+
   Future<void> _saveUser({
     required String username,
     required String password,
@@ -844,10 +903,10 @@ class _AdminUsersState extends State<AdminUsers> {
                                 IconButton(
                                   tooltip: 'Hapus',
                                   icon: const Icon(Icons.delete, color: _red),
-                                  onPressed: () => _db
-                                      .collection('users')
-                                      .doc(filteredUsers[i].id)
-                                      .delete(),
+                                  onPressed: () => _deleteUser(
+                                    docId: filteredUsers[i].id,
+                                    data: d,
+                                  ),
                                 ),
                               ],
                             ),

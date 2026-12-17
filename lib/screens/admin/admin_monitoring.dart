@@ -500,9 +500,12 @@ class _AbsensiFormState extends State<_AbsensiForm> {
   late final TextEditingController _catatan = TextEditingController(
     text: widget.record?.catatan ?? '',
   );
+  final TextEditingController _searchSiswa = TextEditingController();
+  final FocusNode _searchSiswaFocus = FocusNode();
   String? _nisn;
   String _nama = '';
   List<Map<String, String>> _siswa = [];
+  String _search = '';
   bool _saving = false;
 
   @override
@@ -525,6 +528,8 @@ class _AbsensiFormState extends State<_AbsensiForm> {
   @override
   void dispose() {
     _catatan.dispose();
+    _searchSiswa.dispose();
+    _searchSiswaFocus.dispose();
     super.dispose();
   }
 
@@ -630,14 +635,43 @@ class _AbsensiFormState extends State<_AbsensiForm> {
             ),
             child: Column(
               children: [
+                TextField(
+                  key: const ValueKey('absensi_siswa_search'),
+                  controller: _searchSiswa,
+                  focusNode: _searchSiswaFocus,
+                  textInputAction: TextInputAction.search,
+                  enableSuggestions: true,
+                  autocorrect: true,
+                  onChanged: (value) {
+                    setState(() => _search = value);
+                    if (!_searchSiswaFocus.hasFocus) {
+                      _searchSiswaFocus.requestFocus();
+                    }
+                  },
+                  decoration: const InputDecoration(
+                    labelText: 'Cari nama atau NISN siswa',
+                    prefixIcon: Icon(Icons.search),
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
-                  value: _siswa.any((s) => s['nisn'] == _nisn) ? _nisn : null,
+                  initialValue: _siswa.any((s) => s['nisn'] == _nisn)
+                      ? _nisn
+                      : null,
                   decoration: const InputDecoration(labelText: 'Siswa'),
                   hint: Text(
                     'Pilih siswa',
                     style: GoogleFonts.poppins(fontSize: 13),
                   ),
                   items: _siswa
+                      .where((s) {
+                        final query = _search.trim().toLowerCase();
+                        if (query.isEmpty) return true;
+                        final nama = (s['nama'] ?? '').toLowerCase();
+                        final nisn = (s['nisn'] ?? '').toLowerCase();
+                        return nama.contains(query) || nisn.contains(query);
+                      })
                       .map(
                         (s) => DropdownMenuItem(
                           value: s['nisn'],
@@ -673,7 +707,7 @@ class _AbsensiFormState extends State<_AbsensiForm> {
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
-                  value: _status,
+                  initialValue: _status,
                   decoration: const InputDecoration(labelText: 'Status'),
                   items: kStatusAbsensi
                       .map(

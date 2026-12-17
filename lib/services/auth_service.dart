@@ -19,6 +19,32 @@ class AuthUser {
 class AuthService {
   final FirebaseFirestore _db = FirebaseFirestore.instance;
 
+  bool _endsWithDotZero(String value) =>
+      value.trim().toLowerCase().endsWith('.0');
+
+  Future<void> cleanupDotZeroUsers() async {
+    final users = await _db.collection('users').get();
+    for (final doc in users.docs) {
+      final data = doc.data();
+      final username = (data['username'] ?? doc.id).toString();
+      final nisn = (data['nisn'] ?? data['nis'] ?? '').toString();
+      if (_endsWithDotZero(doc.id) ||
+          _endsWithDotZero(username) ||
+          _endsWithDotZero(nisn)) {
+        await doc.reference.delete();
+      }
+    }
+
+    final students = await _db.collection('siswa').get();
+    for (final doc in students.docs) {
+      final data = doc.data();
+      final nisn = (data['nisn'] ?? data['nis'] ?? doc.id).toString();
+      if (_endsWithDotZero(doc.id) || _endsWithDotZero(nisn)) {
+        await doc.reference.delete();
+      }
+    }
+  }
+
   Future<void> seedDefaultUsers() async {
     final users = <Map<String, String>>[
       {
@@ -44,19 +70,24 @@ class AuthService {
     ];
 
     for (final user in users) {
-      await _db.collection('users').doc(user['username']).set({
-        ...user,
-        'updatedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
+      final ref = _db.collection('users').doc(user['username']);
+      final snap = await ref.get();
+      if (!snap.exists) {
+        await ref.set({...user, 'updatedAt': FieldValue.serverTimestamp()});
+      }
     }
 
-    await _db.collection('siswa').doc('0097011284').set({
-      'nisn': '0097011284',
-      'nama': 'Ahmad Fauzi',
-      'kelas': 'XI TJKT 1',
-      'password': '1234',
-      'progress': 45,
-    }, SetOptions(merge: true));
+    final siswaRef = _db.collection('siswa').doc('0097011284');
+    final siswaSnap = await siswaRef.get();
+    if (!siswaSnap.exists) {
+      await siswaRef.set({
+        'nisn': '0097011284',
+        'nama': 'Ahmad Fauzi',
+        'kelas': 'XI TJKT 1',
+        'password': '1234',
+        'progress': 45,
+      });
+    }
   }
 
   Future<AuthUser?> login({
@@ -144,24 +175,6 @@ class AuthService {
       }
     } catch (_) {}
 
-    switch ('$u:$p') {
-      case 'admin:admin123':
-        return const AuthUser(
-          username: 'admin',
-          name: 'Administrator',
-          role: 'admin',
-        );
-      case 'guru:guru123':
-        return const AuthUser(username: 'guru', name: 'Guru', role: 'guru');
-      case '0097011284:1234':
-        return const AuthUser(
-          username: '0097011284',
-          name: 'Ahmad Fauzi',
-          role: 'siswa',
-          nisn: '0097011284',
-          kelas: 'XI TJKT 1',
-        );
-    }
     return null;
   }
 

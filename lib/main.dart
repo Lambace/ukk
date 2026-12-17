@@ -22,7 +22,9 @@ void main() async {
   debugPaintLayerBordersEnabled = false;
   debugRepaintRainbowEnabled = false;
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-  await AuthService().seedDefaultUsers();
+  final authService = AuthService();
+  await authService.cleanupDotZeroUsers();
+  await authService.seedDefaultUsers();
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
