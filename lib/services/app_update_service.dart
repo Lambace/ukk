@@ -44,6 +44,7 @@ class AppUpdateService {
     final latest = kIsWeb
         ? await _latestWebBuild()
         : await _latestAndroidRelease();
+    if (latest == null) return null;
     if (!_isNewer(
       latest.version,
       latest.buildNumber,
@@ -60,7 +61,9 @@ class AppUpdateService {
       return (version: _webVersion, buildNumber: _webBuildNumber);
     }
     if (defaultTargetPlatform != TargetPlatform.android) {
-      throw UnsupportedError('Pembaruan aplikasi hanya tersedia di Android dan web.');
+      throw UnsupportedError(
+        'Pembaruan aplikasi hanya tersedia di Android dan web.',
+      );
     }
     final info = await PackageInfo.fromPlatform();
     return (
@@ -69,13 +72,13 @@ class AppUpdateService {
     );
   }
 
-  Future<AppUpdateInfo> _latestWebBuild() async {
+  Future<AppUpdateInfo?> _latestWebBuild() async {
     final manifestUrl = Uri.base.resolve('update-manifest.json');
     final response = await _client.get(manifestUrl);
     if (response.statusCode != 200) {
+      if (response.statusCode == 404) return null;
       throw Exception(
-        'Manifest versi web tidak ditemukan (HTTP ${response.statusCode}). '
-        'Pastikan GitHub Pages sudah aktif dan workflow deployment selesai.',
+        'Gagal memeriksa versi web (HTTP ${response.statusCode}).',
       );
     }
     final manifest = jsonDecode(response.body) as Map<String, dynamic>;
@@ -92,7 +95,7 @@ class AppUpdateService {
     );
   }
 
-  Future<AppUpdateInfo> _latestAndroidRelease() async {
+  Future<AppUpdateInfo?> _latestAndroidRelease() async {
     final response = await _client.get(
       Uri.parse(_githubReleaseApi),
       headers: const {
@@ -102,16 +105,15 @@ class AppUpdateService {
       },
     );
     if (response.statusCode != 200) {
+      if (response.statusCode == 404) return null;
       throw Exception(
-        response.statusCode == 404
-            ? 'Belum ada GitHub Release. Buat tag versi seperti v1.0.1 untuk menerbitkan update.'
-            : 'Gagal memeriksa GitHub Release (HTTP ${response.statusCode}).',
+        'Gagal memeriksa pembaruan (HTTP ${response.statusCode}).',
       );
     }
     final release = jsonDecode(response.body) as Map<String, dynamic>;
-    final assets = (release['assets'] as List? ?? [])
-        .whereType<Map>()
-        .map((asset) => Map<String, dynamic>.from(asset));
+    final assets = (release['assets'] as List? ?? []).whereType<Map>().map(
+      (asset) => Map<String, dynamic>.from(asset),
+    );
     String? downloadUrl;
     String? manifestUrl;
     for (final asset in assets) {

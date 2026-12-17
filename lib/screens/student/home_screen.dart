@@ -248,11 +248,17 @@ Future<void> _checkForAppUpdate(BuildContext context) async {
     if (loadingDialogShown) {
       Navigator.of(context, rootNavigator: true).pop();
     }
+    final message = e is UnsupportedError
+        ? e.message?.toString() ??
+              'Pembaruan belum tersedia untuk perangkat ini.'
+        : e is FormatException
+        ? 'Informasi pembaruan tidak valid.'
+        : 'Tidak dapat memeriksa pembaruan saat ini. Periksa koneksi internet lalu coba lagi.';
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Pembaruan gagal'),
-        content: Text('$e'),
+        content: Text(message),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
