@@ -11,6 +11,7 @@ import 'admin_kegiatan.dart' show AdminKegiatan;
 import 'admin_skema.dart' show AdminPenilaianSkema;
 import 'admin_users.dart';
 import 'admin_attendance_settings.dart';
+import 'admin_attendance_recap.dart';
 import '../login_screen.dart';
 
 const cDark = Color(0xFF2B2559);
@@ -48,6 +49,14 @@ class AdminDashboard extends StatelessWidget {
           'icon': Icons.location_on,
           'color': const Color(0xFFE5484D),
           'page': const AdminAttendanceSettings(),
+        },
+      if (role == 'admin')
+        {
+          'title': 'Rekap Kehadiran Siswa',
+          'desc': 'Lihat ringkasan dan riwayat absensi per NISN',
+          'icon': Icons.assignment_turned_in,
+          'color': const Color(0xFF7E57C2),
+          'page': const AdminAttendanceRecap(),
         },
       {
         'title': 'Kelola Skema',

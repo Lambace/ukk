@@ -31,6 +31,8 @@ class _AdminUsersState extends State<AdminUsers> {
     required String role,
     String nisn = '',
     String kelas = '',
+    String oldNisn = '',
+    bool isEdit = false,
   }) async {
     final u = username.trim().toLowerCase();
     if (u.isEmpty || password.trim().isEmpty) return;
@@ -45,6 +47,11 @@ class _AdminUsersState extends State<AdminUsers> {
     }, SetOptions(merge: true));
 
     if (role == 'siswa') {
+      if (isEdit &&
+          oldNisn.trim().isNotEmpty &&
+          oldNisn.trim() != nisn.trim()) {
+        await _db.collection('siswa').doc(oldNisn.trim()).delete();
+      }
       await _db
           .collection('siswa')
           .doc(nisn.trim().isEmpty ? u : nisn.trim())
@@ -55,7 +62,142 @@ class _AdminUsersState extends State<AdminUsers> {
             'password': password.trim(),
             'progress': 45,
           }, SetOptions(merge: true));
+    } else if (isEdit && oldNisn.trim().isNotEmpty) {
+      await _db.collection('siswa').doc(oldNisn.trim()).delete();
     }
+  }
+
+  Future<void> _editUser({
+    required String docId,
+    required Map<String, dynamic> data,
+  }) async {
+    final usernameController = TextEditingController(
+      text: (data['username'] ?? docId).toString(),
+    );
+    final password = TextEditingController(
+      text: (data['password'] ?? '').toString(),
+    );
+    final name = TextEditingController(
+      text: (data['name'] ?? data['nama'] ?? '').toString(),
+    );
+    final nisn = TextEditingController(text: (data['nisn'] ?? '').toString());
+    final kelas = TextEditingController(text: (data['kelas'] ?? '').toString());
+    String role = (data['role'] ?? 'siswa').toString();
+    final username = usernameController.text;
+    final oldNisn = (data['nisn'] ?? '').toString();
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text(
+            'Edit Pengguna',
+            style: GoogleFonts.poppins(fontWeight: FontWeight.bold),
+          ),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DropdownButtonFormField<String>(
+                  initialValue: role,
+                  decoration: const InputDecoration(
+                    labelText: 'Role',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: const [
+                    DropdownMenuItem(value: 'admin', child: Text('Admin')),
+                    DropdownMenuItem(value: 'guru', child: Text('Guru')),
+                    DropdownMenuItem(value: 'siswa', child: Text('Siswa')),
+                  ],
+                  onChanged: (value) =>
+                      setDialogState(() => role = value ?? role),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  readOnly: true,
+                  controller: usernameController,
+                  decoration: const InputDecoration(
+                    labelText: 'Username',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: password,
+                  decoration: const InputDecoration(
+                    labelText: 'Password',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: name,
+                  decoration: const InputDecoration(
+                    labelText: 'Nama',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                if (role == 'siswa') ...[
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: nisn,
+                    decoration: const InputDecoration(
+                      labelText: 'NISN',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: kelas,
+                    decoration: const InputDecoration(
+                      labelText: 'Kelas',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Batal'),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                if (password.text.trim().isEmpty) return;
+                await _saveUser(
+                  username: username,
+                  password: password.text,
+                  name: name.text,
+                  role: role,
+                  nisn: nisn.text,
+                  kelas: kelas.text,
+                  oldNisn: oldNisn,
+                  isEdit: true,
+                );
+                if (!dialogContext.mounted) return;
+                Navigator.pop(dialogContext);
+                if (!mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Pengguna berhasil diperbarui'),
+                    backgroundColor: _green,
+                  ),
+                );
+              },
+              child: const Text('Simpan'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    usernameController.dispose();
+    password.dispose();
+    name.dispose();
+    nisn.dispose();
+    kelas.dispose();
   }
 
   Future<void> _form() async {
@@ -492,6 +634,12 @@ class _AdminUsersState extends State<AdminUsers> {
                                       ),
                                     ],
                                   ),
+                                ),
+                                IconButton(
+                                  tooltip: 'Edit',
+                                  icon: const Icon(Icons.edit, color: _accent),
+                                  onPressed: () =>
+                                      _editUser(docId: users[i].id, data: d),
                                 ),
                                 IconButton(
                                   tooltip: 'Hapus',
