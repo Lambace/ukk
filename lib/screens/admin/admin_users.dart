@@ -32,6 +32,7 @@ class _AdminUsersState extends State<AdminUsers> {
     String nisn = '',
     String kelas = '',
     String oldNisn = '',
+    String oldUsername = '',
     bool isEdit = false,
   }) async {
     final u = username.trim().toLowerCase();
@@ -45,6 +46,11 @@ class _AdminUsersState extends State<AdminUsers> {
       'kelas': kelas.trim(),
       'updatedAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
+
+    final oldU = oldUsername.trim().toLowerCase();
+    if (isEdit && oldU.isNotEmpty && oldU != u) {
+      await _db.collection('users').doc(oldU).delete();
+    }
 
     if (role == 'siswa') {
       if (isEdit &&
@@ -83,7 +89,7 @@ class _AdminUsersState extends State<AdminUsers> {
     final nisn = TextEditingController(text: (data['nisn'] ?? '').toString());
     final kelas = TextEditingController(text: (data['kelas'] ?? '').toString());
     String role = (data['role'] ?? 'siswa').toString();
-    final username = usernameController.text;
+    final oldUsername = (data['username'] ?? docId).toString();
     final oldNisn = (data['nisn'] ?? '').toString();
 
     await showDialog<void>(
@@ -114,7 +120,6 @@ class _AdminUsersState extends State<AdminUsers> {
                 ),
                 const SizedBox(height: 10),
                 TextField(
-                  readOnly: true,
                   controller: usernameController,
                   decoration: const InputDecoration(
                     labelText: 'Username',
@@ -166,14 +171,36 @@ class _AdminUsersState extends State<AdminUsers> {
             ElevatedButton(
               onPressed: () async {
                 if (password.text.trim().isEmpty) return;
+                final newUsername = usernameController.text
+                    .trim()
+                    .toLowerCase();
+                if (newUsername.isEmpty) return;
+                final oldU = oldUsername.trim().toLowerCase();
+                if (oldU != newUsername) {
+                  final existing = await _db
+                      .collection('users')
+                      .doc(newUsername)
+                      .get();
+                  if (existing.exists) {
+                    if (!dialogContext.mounted) return;
+                    ScaffoldMessenger.of(dialogContext).showSnackBar(
+                      const SnackBar(
+                        content: Text('Username sudah digunakan'),
+                        backgroundColor: _red,
+                      ),
+                    );
+                    return;
+                  }
+                }
                 await _saveUser(
-                  username: username,
+                  username: newUsername,
                   password: password.text,
                   name: name.text,
                   role: role,
                   nisn: nisn.text,
                   kelas: kelas.text,
                   oldNisn: oldNisn,
+                  oldUsername: oldUsername,
                   isEdit: true,
                 );
                 if (!dialogContext.mounted) return;

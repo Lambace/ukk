@@ -30,14 +30,6 @@ subprojects {
     project.evaluationDependsOn(":app")
 }
 
-subprojects {
-    pluginManager.withPlugin("com.android.library") {
-        extensions
-            .configure<com.android.build.gradle.BaseExtension> {
-                compileSdkVersion(36)
-            }
-    }
-}
 
 tasks.register<Delete>("clean") {
     delete(rootProject.layout.buildDirectory)
