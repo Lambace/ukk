@@ -1,4 +1,8 @@
+import 'package:excel/excel.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../models/monitoring.dart';
@@ -20,7 +24,170 @@ class AdminAttendanceRecap extends StatefulWidget {
 
 class _AdminAttendanceRecapState extends State<AdminAttendanceRecap> {
   final MonitoringService _service = MonitoringService();
+  final TextEditingController _searchController = TextEditingController();
+  final FocusNode _searchFocusNode = FocusNode();
   String _search = '';
+  String _period = 'Harian';
+
+  static const _periods = ['Harian', 'Mingguan', 'Bulanan', 'Semua'];
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    _searchFocusNode.dispose();
+    super.dispose();
+  }
+
+  bool _sameDay(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
+
+  bool _isInPeriod(AbsensiRecord record) {
+    final now = DateTime.now();
+    final date = record.tanggal;
+    switch (_period) {
+      case 'Harian':
+        return _sameDay(date, now);
+      case 'Mingguan':
+        final start = DateTime(
+          now.year,
+          now.month,
+          now.day,
+        ).subtract(Duration(days: now.weekday - 1));
+        final end = DateTime(now.year, now.month, now.day, 23, 59, 59);
+        return !date.isBefore(start) && !date.isAfter(end);
+      case 'Bulanan':
+        return date.year == now.year && date.month == now.month;
+      default:
+        return true;
+    }
+  }
+
+  String _periodFileLabel() {
+    final now = DateTime.now();
+    switch (_period) {
+      case 'Harian':
+        return '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+      case 'Mingguan':
+        final start = DateTime(
+          now.year,
+          now.month,
+          now.day,
+        ).subtract(Duration(days: now.weekday - 1));
+        return '${start.year}-${start.month.toString().padLeft(2, '0')}-${start.day.toString().padLeft(2, '0')}_sd_hari_ini';
+      case 'Bulanan':
+        return '${now.year}-${now.month.toString().padLeft(2, '0')}';
+      default:
+        return 'semua';
+    }
+  }
+
+  Future<void> _downloadRecap(
+    List<Map<String, String>> siswa,
+    List<AbsensiRecord> records,
+  ) async {
+    try {
+      final periodRecords = records.where(_isInPeriod).toList();
+      final excel = Excel.createExcel();
+      final sheet = excel['Rekap Kehadiran'];
+      excel.delete('Sheet1');
+
+      sheet.appendRow([
+        TextCellValue('No'),
+        TextCellValue('Nama Siswa'),
+        TextCellValue('NISN'),
+        TextCellValue('Kelas'),
+        TextCellValue('Hadir'),
+        TextCellValue('Sakit'),
+        TextCellValue('Izin'),
+        TextCellValue('Alfa'),
+        TextCellValue('Periode'),
+      ]);
+
+      var number = 1;
+      for (final item in siswa) {
+        final nisn = item['nisn'] ?? '';
+        final studentRecords = periodRecords
+            .where((record) => record.nisn == nisn)
+            .toList();
+        int count(String status) =>
+            studentRecords.where((record) => record.status == status).length;
+
+        sheet.appendRow([
+          IntCellValue(number++),
+          TextCellValue(item['nama'] ?? '-'),
+          TextCellValue(nisn),
+          TextCellValue(item['kelas'] ?? '-'),
+          IntCellValue(count('Hadir')),
+          IntCellValue(count('Sakit')),
+          IntCellValue(count('Izin')),
+          IntCellValue(count('Alfa')),
+          TextCellValue(_period),
+        ]);
+      }
+
+      final detailSheet = excel['Detail Kehadiran'];
+      detailSheet.appendRow([
+        TextCellValue('Nama Siswa'),
+        TextCellValue('NISN'),
+        TextCellValue('Kelas'),
+        TextCellValue('Tanggal'),
+        TextCellValue('Status'),
+        TextCellValue('Catatan'),
+      ]);
+      for (final record in periodRecords) {
+        final student = siswa.where((item) => item['nisn'] == record.nisn);
+        final kelas = student.isEmpty ? '-' : (student.first['kelas'] ?? '-');
+        detailSheet.appendRow([
+          TextCellValue(record.nama),
+          TextCellValue(record.nisn),
+          TextCellValue(kelas),
+          TextCellValue(fmtTanggal(record.tanggal)),
+          TextCellValue(record.status),
+          TextCellValue(record.catatan),
+        ]);
+      }
+
+      final bytes = excel.encode();
+      if (bytes == null) throw Exception('Gagal membuat file Excel');
+
+      final fileName = 'rekap_kehadiran_${_periodFileLabel()}.xlsx';
+      String? path;
+      if (kIsWeb) {
+        path = await FilePicker.platform.saveFile(
+          dialogTitle: 'Simpan Rekap Kehadiran',
+          fileName: fileName,
+          bytes: Uint8List.fromList(bytes),
+          type: FileType.custom,
+          allowedExtensions: ['xlsx'],
+        );
+      } else {
+        path = await const MethodChannel('app/export').invokeMethod<String>(
+          'saveExcel',
+          {'fileName': fileName, 'bytes': Uint8List.fromList(bytes)},
+        );
+      }
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            path == null
+                ? 'Unduhan dibatalkan'
+                : 'Rekap $_period berhasil disimpan',
+          ),
+          backgroundColor: cAccent,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal mengunduh rekap: $e'),
+          backgroundColor: const Color(0xFFE5484D),
+        ),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -56,6 +223,7 @@ class _AdminAttendanceRecapState extends State<AdminAttendanceRecap> {
 
               final siswa = siswaSnapshot.data ?? [];
               final records = absensiSnapshot.data ?? [];
+              final periodRecords = records.where(_isInPeriod).toList();
               final query = _search.trim().toLowerCase();
               final filtered = siswa.where((item) {
                 final nama = (item['nama'] ?? '').toLowerCase();
@@ -72,7 +240,18 @@ class _AdminAttendanceRecapState extends State<AdminAttendanceRecap> {
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
                     child: TextField(
-                      onChanged: (value) => setState(() => _search = value),
+                      key: const ValueKey('attendance_recap_search'),
+                      controller: _searchController,
+                      focusNode: _searchFocusNode,
+                      textInputAction: TextInputAction.search,
+                      enableSuggestions: true,
+                      autocorrect: true,
+                      onChanged: (value) {
+                        setState(() => _search = value);
+                        if (!_searchFocusNode.hasFocus) {
+                          _searchFocusNode.requestFocus();
+                        }
+                      },
                       decoration: InputDecoration(
                         hintText: 'Cari nama, NISN, atau kelas...',
                         hintStyle: GoogleFonts.poppins(
@@ -89,7 +268,71 @@ class _AdminAttendanceRecapState extends State<AdminAttendanceRecap> {
                       ),
                     ),
                   ),
-                  _OverallSummary(records: records),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: DropdownButtonHideUnderline(
+                              child: DropdownButton<String>(
+                                value: _period,
+                                isExpanded: true,
+                                icon: const Icon(
+                                  Icons.keyboard_arrow_down,
+                                  color: cMuted,
+                                ),
+                                items: _periods
+                                    .map(
+                                      (period) => DropdownMenuItem(
+                                        value: period,
+                                        child: Text(
+                                          'Rekap $period',
+                                          style: GoogleFonts.poppins(
+                                            fontSize: 12,
+                                            color: cInk,
+                                          ),
+                                        ),
+                                      ),
+                                    )
+                                    .toList(),
+                                onChanged: (value) {
+                                  if (value == null) return;
+                                  setState(() => _period = value);
+                                },
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        ElevatedButton.icon(
+                          onPressed: () => _downloadRecap(siswa, records),
+                          icon: const Icon(Icons.download, size: 18),
+                          label: Text(
+                            'Unduh',
+                            style: GoogleFonts.poppins(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 12,
+                            ),
+                          ),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: cAccent,
+                            foregroundColor: Colors.white,
+                            minimumSize: const Size(96, 48),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  _OverallSummary(records: periodRecords),
                   Expanded(
                     child: filtered.isEmpty
                         ? _empty('Siswa tidak ditemukan')
@@ -99,7 +342,7 @@ class _AdminAttendanceRecapState extends State<AdminAttendanceRecap> {
                             itemBuilder: (context, index) {
                               final item = filtered[index];
                               final nisn = item['nisn'] ?? '';
-                              final studentRecords = records
+                              final studentRecords = periodRecords
                                   .where((record) => record.nisn == nisn)
                                   .toList();
                               studentRecords.sort(

@@ -569,6 +569,8 @@ class _AdminPenilaianSkemaState extends State<AdminPenilaianSkema> {
   final SkemaService _skemaService = SkemaService();
   final MonitoringService _monitoringService = MonitoringService();
   final TextEditingController _catatan = TextEditingController();
+  final TextEditingController _searchSiswa = TextEditingController();
+  final FocusNode _searchSiswaFocus = FocusNode();
   final Map<String, String> _status = {};
 
   Map<String, String>? _selectedSiswa;
@@ -579,6 +581,8 @@ class _AdminPenilaianSkemaState extends State<AdminPenilaianSkema> {
   @override
   void dispose() {
     _catatan.dispose();
+    _searchSiswa.dispose();
+    _searchSiswaFocus.dispose();
     super.dispose();
   }
 
@@ -676,6 +680,16 @@ class _AdminPenilaianSkemaState extends State<AdminPenilaianSkema> {
                     (s) => s.kode == 'KM.25.4.2.1' || s.kode == 'JUNIOR-TJS',
                   )
                   .toList();
+              final search = _searchSiswa.text.trim().toLowerCase();
+              final filteredSiswa = siswaList.where((s) {
+                if (search.isEmpty) return true;
+                final nama = (s['nama'] ?? '').toLowerCase();
+                final nisn = (s['nisn'] ?? '').toLowerCase();
+                final kelas = (s['kelas'] ?? '').toLowerCase();
+                return nama.contains(search) ||
+                    nisn.contains(search) ||
+                    kelas.contains(search);
+              }).toList();
 
               return ListView(
                 padding: const EdgeInsets.all(16),
@@ -688,6 +702,27 @@ class _AdminPenilaianSkemaState extends State<AdminPenilaianSkema> {
                     ),
                     child: Column(
                       children: [
+                        TextField(
+                          key: const ValueKey('penilaian_siswa_search'),
+                          controller: _searchSiswa,
+                          focusNode: _searchSiswaFocus,
+                          textInputAction: TextInputAction.search,
+                          enableSuggestions: true,
+                          autocorrect: true,
+                          onChanged: (_) {
+                            setState(() {});
+                            if (!_searchSiswaFocus.hasFocus) {
+                              _searchSiswaFocus.requestFocus();
+                            }
+                          },
+                          decoration: const InputDecoration(
+                            labelText: 'Cari nama, NISN, atau kelas',
+                            prefixIcon: Icon(Icons.search),
+                            border: OutlineInputBorder(),
+                            isDense: true,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
                         DropdownButtonFormField<Map<String, String>>(
                           initialValue: _selectedSiswa,
                           decoration: const InputDecoration(
@@ -696,7 +731,7 @@ class _AdminPenilaianSkemaState extends State<AdminPenilaianSkema> {
                             isDense: true,
                           ),
                           isExpanded: true,
-                          items: siswaList
+                          items: filteredSiswa
                               .map(
                                 (s) => DropdownMenuItem(
                                   value: s,
@@ -707,7 +742,7 @@ class _AdminPenilaianSkemaState extends State<AdminPenilaianSkema> {
                                 ),
                               )
                               .toList(),
-                          selectedItemBuilder: (context) => siswaList
+                          selectedItemBuilder: (context) => filteredSiswa
                               .map(
                                 (s) => Align(
                                   alignment: Alignment.centerLeft,

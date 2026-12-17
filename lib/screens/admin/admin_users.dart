@@ -23,6 +23,26 @@ class AdminUsers extends StatefulWidget {
 
 class _AdminUsersState extends State<AdminUsers> {
   final _db = FirebaseFirestore.instance;
+  final TextEditingController _searchController = TextEditingController();
+  final FocusNode _searchFocusNode = FocusNode();
+  String _roleFilter = 'Semua';
+
+  static const _roleFilters = ['Semua', 'admin', 'guru', 'siswa'];
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    _searchFocusNode.dispose();
+    super.dispose();
+  }
+
+  void _resetFilters() {
+    setState(() {
+      _searchController.clear();
+      _roleFilter = 'Semua';
+    });
+    _searchFocusNode.unfocus();
+  }
 
   Future<void> _saveUser({
     required String username,
@@ -533,6 +553,29 @@ class _AdminUsersState extends State<AdminUsers> {
         stream: _db.collection('users').snapshots(),
         builder: (context, snap) {
           final users = snap.data?.docs ?? [];
+          final query = _searchController.text.trim().toLowerCase();
+          final filteredUsers = users.where((doc) {
+            final data = doc.data();
+            final role = (data['role'] ?? '-').toString().toLowerCase();
+            final matchesRole = _roleFilter == 'Semua' || role == _roleFilter;
+            if (!matchesRole) return false;
+            if (query.isEmpty) return true;
+            final name = (data['name'] ?? data['nama'] ?? '')
+                .toString()
+                .toLowerCase();
+            final username = (data['username'] ?? doc.id)
+                .toString()
+                .toLowerCase();
+            final nisn = (data['nisn'] ?? '').toString().toLowerCase();
+            return name.contains(query) ||
+                username.contains(query) ||
+                nisn.contains(query);
+          }).toList();
+          int roleCount(String role) => filteredUsers.where((doc) {
+            final data = doc.data();
+            return (data['role'] ?? '').toString().toLowerCase() == role;
+          }).length;
+          final allCount = filteredUsers.length;
           return Column(
             children: [
               Padding(
@@ -599,19 +642,147 @@ class _AdminUsersState extends State<AdminUsers> {
                   ],
                 ),
               ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: Column(
+                  children: [
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Wrap(
+                        spacing: 12,
+                        runSpacing: 4,
+                        children: [
+                          Text(
+                            'Total: $allCount',
+                            style: GoogleFonts.poppins(
+                              fontWeight: FontWeight.bold,
+                              color: _ink,
+                              fontSize: 12,
+                            ),
+                          ),
+                          Text(
+                            'Admin: ${roleCount('admin')}',
+                            style: GoogleFonts.poppins(
+                              color: _muted,
+                              fontSize: 11,
+                            ),
+                          ),
+                          Text(
+                            'Guru: ${roleCount('guru')}',
+                            style: GoogleFonts.poppins(
+                              color: _muted,
+                              fontSize: 11,
+                            ),
+                          ),
+                          Text(
+                            'Siswa: ${roleCount('siswa')}',
+                            style: GoogleFonts.poppins(
+                              color: _muted,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    TextField(
+                      key: const ValueKey('admin_users_search'),
+                      controller: _searchController,
+                      focusNode: _searchFocusNode,
+                      textInputAction: TextInputAction.search,
+                      onChanged: (_) => setState(() {}),
+                      decoration: InputDecoration(
+                        labelText: 'Cari nama, username, atau NISN',
+                        prefixIcon: const Icon(Icons.search),
+                        filled: true,
+                        fillColor: Colors.white,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide.none,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: DropdownButtonHideUnderline(
+                              child: DropdownButton<String>(
+                                value: _roleFilter,
+                                isExpanded: true,
+                                items: _roleFilters
+                                    .map(
+                                      (role) => DropdownMenuItem(
+                                        value: role,
+                                        child: Text(
+                                          role == 'Semua'
+                                              ? 'Semua role'
+                                              : role == 'admin'
+                                              ? 'Admin'
+                                              : role == 'guru'
+                                              ? 'Guru'
+                                              : 'Siswa',
+                                          style: GoogleFonts.poppins(
+                                            fontSize: 12,
+                                            color: _ink,
+                                          ),
+                                        ),
+                                      ),
+                                    )
+                                    .toList(),
+                                onChanged: (value) {
+                                  if (value == null) return;
+                                  setState(() => _roleFilter = value);
+                                },
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        OutlinedButton.icon(
+                          onPressed: _resetFilters,
+                          icon: const Icon(Icons.refresh),
+                          label: const Text('Reset'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: _accent,
+                            minimumSize: const Size(96, 48),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
               Expanded(
-                child: users.isEmpty
+                child: filteredUsers.isEmpty
                     ? Center(
                         child: Text(
-                          'Belum ada pengguna',
+                          'Pengguna tidak ditemukan',
                           style: GoogleFonts.poppins(color: _muted),
                         ),
                       )
                     : ListView.builder(
                         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                        itemCount: users.length,
+                        itemCount: filteredUsers.length,
                         itemBuilder: (context, i) {
-                          final d = users[i].data();
+                          final d = filteredUsers[i].data();
                           final role = (d['role'] ?? '-').toString();
                           return Container(
                             margin: const EdgeInsets.only(bottom: 8),
@@ -665,15 +836,17 @@ class _AdminUsersState extends State<AdminUsers> {
                                 IconButton(
                                   tooltip: 'Edit',
                                   icon: const Icon(Icons.edit, color: _accent),
-                                  onPressed: () =>
-                                      _editUser(docId: users[i].id, data: d),
+                                  onPressed: () => _editUser(
+                                    docId: filteredUsers[i].id,
+                                    data: d,
+                                  ),
                                 ),
                                 IconButton(
                                   tooltip: 'Hapus',
                                   icon: const Icon(Icons.delete, color: _red),
                                   onPressed: () => _db
                                       .collection('users')
-                                      .doc(users[i].id)
+                                      .doc(filteredUsers[i].id)
                                       .delete(),
                                 ),
                               ],
