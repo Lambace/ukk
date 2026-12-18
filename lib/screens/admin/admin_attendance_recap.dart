@@ -119,27 +119,52 @@ class _AdminAttendanceRecapState extends State<AdminAttendanceRecap> {
       final sheet = excel['Rekap Kehadiran'];
       excel.delete('Sheet1');
 
-      sheet.appendRow([
-        TextCellValue('No'),
-        TextCellValue('Nama Siswa'),
-        TextCellValue('Jumlah Hadir'),
-      ]);
-
-      var number = 1;
-      for (final item in exportStudents) {
-        final nisn = normalizeNisn(item['nisn']);
-        final studentRecords = periodRecords
-            .where((record) => normalizeNisn(record.nisn) == nisn)
-            .toList();
-        int count(String status) => studentRecords
-            .where((record) => normalizeAbsensiStatus(record.status) == status)
-            .length;
-
+      if (_period == 'Harian') {
         sheet.appendRow([
-          IntCellValue(number++),
-          TextCellValue(item['nama'] ?? '-'),
-          IntCellValue(count('Hadir')),
+          TextCellValue('No'),
+          TextCellValue('Nama Siswa yang Hadir'),
         ]);
+
+        var number = 1;
+        final presentNisn = periodRecords
+            .where((record) => normalizeAbsensiStatus(record.status) == 'Hadir')
+            .map((record) => normalizeNisn(record.nisn))
+            .toSet();
+
+        for (final item in exportStudents) {
+          final nisn = normalizeNisn(item['nisn']);
+          if (!presentNisn.contains(nisn)) continue;
+
+          sheet.appendRow([
+            IntCellValue(number++),
+            TextCellValue(item['nama'] ?? '-'),
+          ]);
+        }
+      } else {
+        sheet.appendRow([
+          TextCellValue('No'),
+          TextCellValue('Nama Siswa'),
+          TextCellValue('Jumlah Hadir'),
+        ]);
+
+        var number = 1;
+        for (final item in exportStudents) {
+          final nisn = normalizeNisn(item['nisn']);
+          final studentRecords = periodRecords
+              .where((record) => normalizeNisn(record.nisn) == nisn)
+              .toList();
+          int count(String status) => studentRecords
+              .where(
+                (record) => normalizeAbsensiStatus(record.status) == status,
+              )
+              .length;
+
+          sheet.appendRow([
+            IntCellValue(number++),
+            TextCellValue(item['nama'] ?? '-'),
+            IntCellValue(count('Hadir')),
+          ]);
+        }
       }
 
       final bytes = excel.encode();
