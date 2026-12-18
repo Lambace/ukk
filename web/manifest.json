@@ -1,6 +1,6 @@
 {
-    "name": "mydocs_app",
-    "short_name": "mydocs_app",
+    "name": "UKK-App",
+    "short_name": "UKK-App",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#EDEFF9",

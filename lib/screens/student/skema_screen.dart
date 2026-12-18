@@ -164,7 +164,7 @@ class _SkemaScreenState extends State<SkemaScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Sertifikasi TKJ',
+                            'UKK-App',
                             style: GoogleFonts.poppins(
                               color: Colors.white,
                               fontSize: 17 * scale,

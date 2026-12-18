@@ -1,6 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mydocs_app/models/monitoring.dart';
+import 'package:ukk_app/models/monitoring.dart';
 
 void main() {
   group('AbsensiRecord.fromFirestore', () {

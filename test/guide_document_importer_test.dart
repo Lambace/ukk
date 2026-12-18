@@ -3,7 +3,7 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mydocs_app/services/guide_document_importer.dart';
+import 'package:ukk_app/services/guide_document_importer.dart';
 
 void main() {
   test('converts DOCX headings and paragraphs into guide steps', () {

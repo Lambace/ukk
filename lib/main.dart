@@ -63,7 +63,7 @@ class MyApp extends StatelessWidget {
       labelSmall: plain(poppins.labelSmall),
     );
     return MaterialApp(
-      title: 'Sertifikasi TKJ',
+      title: 'UKK-App',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(textTheme: textTheme, useMaterial3: true),
       builder: (context, child) => MediaQuery(
