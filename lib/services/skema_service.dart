@@ -74,6 +74,37 @@ class SkemaService {
         );
       });
 
+  Stream<List<Map<String, dynamic>>> streamPenilaianSiswa(String nisn) => _db
+      .collection('skema_penilaian')
+      .where('nisn', isEqualTo: nisn)
+      .snapshots()
+      .map((snapshot) {
+        final out = <Map<String, dynamic>>[];
+        for (final doc in snapshot.docs) {
+          final data = doc.data();
+          final rawStatus = data['unitStatus'];
+          if (rawStatus is! Map || rawStatus.isEmpty) continue;
+
+          final status = rawStatus.map(
+            (key, value) => MapEntry(key.toString(), value.toString()),
+          );
+          final hasChecklist = status.values.any(
+            (value) => value == 'K' || value == 'BK',
+          );
+          if (!hasChecklist) continue;
+
+          out.add({
+            'skemaId':
+                data['skemaId']?.toString() ??
+                doc.id.substring(nisn.length + 1),
+            'nama': data['nama']?.toString() ?? '',
+            'catatan': data['catatan']?.toString() ?? '',
+            'unitStatus': status,
+          });
+        }
+        return out;
+      });
+
   Future<Map<String, dynamic>?> getPenilaianGuru(
     String nisn,
     String skemaId,
