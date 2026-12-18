@@ -53,6 +53,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
 
   @override
   Widget build(BuildContext context) {
+    final screenWidth = MediaQuery.sizeOf(context).width;
     final scale = (MediaQuery.of(context).size.width / 380)
         .clamp(0.8, 1.3)
         .toDouble();
@@ -151,22 +152,25 @@ class _AdminDashboardState extends State<AdminDashboard> {
         backgroundColor: cDark,
         elevation: 0,
         automaticallyImplyLeading: false,
+        titleSpacing: 8,
         title: Text(
           'Admin Panel',
           style: GoogleFonts.poppins(
             color: Colors.white,
             fontWeight: FontWeight.bold,
+            fontSize: screenWidth < 360 ? 14 : null,
           ),
         ),
         centerTitle: true,
         actions: [
-          IconButton(
-            tooltip: 'Periksa pembaruan',
-            icon: const Icon(Icons.system_update_alt, color: Colors.white),
-            onPressed: () {
-              AppUpdateService().checkAndPrompt(context);
-            },
-          ),
+          if (screenWidth >= 360)
+            IconButton(
+              tooltip: 'Periksa pembaruan',
+              icon: const Icon(Icons.system_update_alt, color: Colors.white),
+              onPressed: () {
+                AppUpdateService().checkAndPrompt(context);
+              },
+            ),
           IconButton(
             tooltip: 'Keluar',
             icon: const Icon(Icons.logout, color: Colors.white),
