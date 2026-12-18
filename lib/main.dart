@@ -1,5 +1,4 @@
 import 'package:firebase_core/firebase_core.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -67,7 +66,6 @@ class MyApp extends StatelessWidget {
       title: 'Sertifikasi TKJ',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(textTheme: textTheme, useMaterial3: true),
-      // Kunci: cegah font ikut zoom browser
       builder: (context, child) => MediaQuery(
         data: MediaQuery.of(context).copyWith(textScaler: TextScaler.noScaling),
         child: DefaultTextStyle.merge(
@@ -75,38 +73,13 @@ class MyApp extends StatelessWidget {
             decoration: TextDecoration.none,
             decorationColor: Colors.transparent,
           ),
-          child: kIsWeb ? _webFrame(child!) : child!,
+          child: Material(
+            color: cLight,
+            child: SizedBox.expand(child: child),
+          ),
         ),
       ),
       home: const Root(),
-    );
-  }
-
-  /// Bingkai HP di Chrome — lebar 390px, tinggi 844px (mirip iPhone 13)
-  Widget _webFrame(Widget child) {
-    return Scaffold(
-      backgroundColor: const Color(0xFF1A1A2E),
-      body: Center(
-        child: Container(
-          width: 390,
-          height: 844,
-          decoration: BoxDecoration(
-            color: cLight,
-            borderRadius: BorderRadius.circular(40),
-            boxShadow: const [
-              BoxShadow(
-                color: Colors.black45,
-                blurRadius: 30,
-                offset: Offset(0, 15),
-              ),
-            ],
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(40),
-            child: Material(color: cLight, child: child),
-          ),
-        ),
-      ),
     );
   }
 }
