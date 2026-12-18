@@ -21,11 +21,18 @@ class AdminSelfAssess extends StatefulWidget {
 
 class _AdminSelfAssessState extends State<AdminSelfAssess> {
   final SelfAssessService _service = SelfAssessService();
+  late final Stream<List<AssessModule>> _moduleStream;
   String _search = '';
   String _level = 'Semua';
   bool _asc = true;
   bool _selectMode = false;
   final Set<String> _selected = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _moduleStream = _service.streamModules();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -83,7 +90,7 @@ class _AdminSelfAssessState extends State<AdminSelfAssess> {
         ],
       ),
       body: StreamBuilder<List<AssessModule>>(
-        stream: _service.streamModules(),
+        stream: _moduleStream,
         builder: (context, snap) {
           if (snap.connectionState == ConnectionState.waiting) {
             return const Center(

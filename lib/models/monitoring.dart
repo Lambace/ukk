@@ -26,6 +26,26 @@ Color statusColor(String s) {
 String fmtTanggal(DateTime d) =>
     '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
+String normalizeNisn(Object? value) => value?.toString().trim() ?? '';
+
+String normalizeAbsensiStatus(Object? value) {
+  final status = value?.toString().trim().toLowerCase() ?? '';
+  switch (status) {
+    case 'sakit':
+      return 'Sakit';
+    case 'izin':
+      return 'Izin';
+    case 'alfa':
+    case 'alpha':
+    case 'alpa':
+      return 'Alfa';
+    case 'hadir':
+      return 'Hadir';
+    default:
+      return 'Hadir';
+  }
+}
+
 class AbsensiRecord {
   final String id;
   final String nisn;
@@ -43,15 +63,32 @@ class AbsensiRecord {
     required this.tanggal,
   });
 
-  factory AbsensiRecord.fromFirestore(Map<String, dynamic> d, String id) =>
-      AbsensiRecord(
-        id: id,
-        nisn: d['nisn'] ?? '',
-        nama: d['nama'] ?? '',
-        status: d['status'] ?? 'Hadir',
-        catatan: d['catatan'] ?? '',
-        tanggal: (d['tanggal'] as Timestamp?)?.toDate() ?? DateTime.now(),
-      );
+  factory AbsensiRecord.fromFirestore(Map<String, dynamic> d, String id) {
+    final rawDate = d['tanggal'] ?? d['timestamp'];
+    DateTime tanggal;
+    if (rawDate is Timestamp) {
+      tanggal = rawDate.toDate();
+    } else if (rawDate is DateTime) {
+      tanggal = rawDate;
+    } else if (rawDate is int) {
+      final milliseconds = rawDate > 100000000000 ? rawDate : rawDate * 1000;
+      tanggal = DateTime.fromMillisecondsSinceEpoch(milliseconds);
+    } else if (rawDate is String) {
+      final parsed = DateTime.tryParse(rawDate);
+      tanggal = parsed?.toLocal() ?? DateTime.now();
+    } else {
+      tanggal = DateTime.now();
+    }
+
+    return AbsensiRecord(
+      id: id,
+      nisn: normalizeNisn(d['nisn']),
+      nama: d['nama']?.toString().trim() ?? '',
+      status: normalizeAbsensiStatus(d['status']),
+      catatan: d['catatan']?.toString() ?? '',
+      tanggal: DateTime(tanggal.year, tanggal.month, tanggal.day),
+    );
+  }
 
   Map<String, dynamic> toFirestore() => {
     'nisn': nisn,

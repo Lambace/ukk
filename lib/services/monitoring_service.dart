@@ -233,9 +233,9 @@ class MonitoringService {
         (s) => s.docs
             .map(
               (d) => {
-                'nisn': (d.data()['nisn'] ?? d.id) as String,
-                'nama': (d.data()['nama'] ?? '-') as String,
-                'kelas': (d.data()['kelas'] ?? '-') as String,
+                'nisn': normalizeNisn(d.data()['nisn'] ?? d.id),
+                'nama': (d.data()['nama'] ?? '-').toString(),
+                'kelas': (d.data()['kelas'] ?? '-').toString(),
               },
             )
             .toList(),

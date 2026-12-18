@@ -25,6 +25,7 @@ class SkemaScreen extends StatefulWidget {
 
 class _SkemaScreenState extends State<SkemaScreen> {
   final SkemaService _service = SkemaService();
+  late final Stream<List<Skema>> _skemaStream;
   String _search = '';
   String _filter = 'Semua';
   bool _desc = false;
@@ -32,6 +33,7 @@ class _SkemaScreenState extends State<SkemaScreen> {
   @override
   void initState() {
     super.initState();
+    _skemaStream = _service.streamSkema();
     _service.upsertP4().catchError((_) => false);
   }
 
@@ -69,7 +71,7 @@ class _SkemaScreenState extends State<SkemaScreen> {
         ],
       ),
       body: StreamBuilder<List<Skema>>(
-        stream: _service.streamSkema(),
+        stream: _skemaStream,
         builder: (context, snap) {
           if (snap.connectionState == ConnectionState.waiting) {
             return const Center(

@@ -36,9 +36,17 @@ class AdminMonitoring extends StatefulWidget {
 
 class _AdminMonitoringState extends State<AdminMonitoring> {
   final MonitoringService _service = MonitoringService();
+  late final Stream<List<AbsensiRecord>> _attendanceStream;
   String _search = '';
   String _filter = 'Semua';
   bool _desc = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _attendanceStream = _service.streamAllAbsensi();
+  }
+
   bool _selectMode = false;
   final Set<String> _selected = {};
 
@@ -100,7 +108,7 @@ class _AdminMonitoringState extends State<AdminMonitoring> {
         ],
       ),
       body: StreamBuilder<List<AbsensiRecord>>(
-        stream: _service.streamAllAbsensi(),
+        stream: _attendanceStream,
         builder: (context, snap) {
           if (snap.connectionState == ConnectionState.waiting) {
             return const Center(
@@ -644,9 +652,6 @@ class _AbsensiFormState extends State<_AbsensiForm> {
                   autocorrect: true,
                   onChanged: (value) {
                     setState(() => _search = value);
-                    if (!_searchSiswaFocus.hasFocus) {
-                      _searchSiswaFocus.requestFocus();
-                    }
                   },
                   decoration: const InputDecoration(
                     labelText: 'Cari nama atau NISN siswa',

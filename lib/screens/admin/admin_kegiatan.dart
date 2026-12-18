@@ -36,11 +36,18 @@ class AdminKegiatan extends StatefulWidget {
 
 class _AdminKegiatanState extends State<AdminKegiatan> {
   final KegiatanService _service = KegiatanService();
+  late final Stream<List<Kegiatan>> _kegiatanStream;
   String _search = '';
   String _tipe = 'Semua';
   bool _asc = true;
   bool _selectMode = false;
   final Set<String> _selected = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _kegiatanStream = _service.streamKegiatan();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -98,7 +105,7 @@ class _AdminKegiatanState extends State<AdminKegiatan> {
         ],
       ),
       body: StreamBuilder<List<Kegiatan>>(
-        stream: _service.streamKegiatan(),
+        stream: _kegiatanStream,
         builder: (context, snap) {
           if (snap.connectionState == ConnectionState.waiting) {
             return const Center(

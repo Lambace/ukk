@@ -86,10 +86,17 @@ class _JadwalTab extends StatefulWidget {
 
 class _JadwalTabState extends State<_JadwalTab> {
   final WawancaraService _service = WawancaraService();
+  late final Stream<List<WawancaraSession>> _sessionStream;
   String _search = '';
   bool _asc = true;
   bool _selectMode = false;
   final Set<String> _selected = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _sessionStream = _service.streamSessions();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -156,7 +163,7 @@ class _JadwalTabState extends State<_JadwalTab> {
         ),
         Expanded(
           child: StreamBuilder<List<WawancaraSession>>(
-            stream: _service.streamSessions(),
+            stream: _sessionStream,
             builder: (context, snap) {
               if (snap.connectionState == ConnectionState.waiting) {
                 return const Center(

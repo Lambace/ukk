@@ -31,6 +31,7 @@ class AdminSkema extends StatefulWidget {
 
 class _AdminSkemaState extends State<AdminSkema> {
   final SkemaService _service = SkemaService();
+  late final Stream<List<Skema>> _skemaStream;
   String _search = '';
   String _level = 'Semua';
   int _sort = 0;
@@ -38,6 +39,12 @@ class _AdminSkemaState extends State<AdminSkema> {
   final Set<String> _selected = {};
 
   static const _sortLabel = ['Kode ↑', 'Kode ↓', 'Nama A-Z', 'Terbaru'];
+
+  @override
+  void initState() {
+    super.initState();
+    _skemaStream = _service.streamSkema();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -111,7 +118,7 @@ class _AdminSkemaState extends State<AdminSkema> {
         ],
       ),
       body: StreamBuilder<List<Skema>>(
-        stream: _service.streamSkema(),
+        stream: _skemaStream,
         builder: (context, snap) {
           if (snap.connectionState == ConnectionState.waiting) {
             return const Center(
@@ -572,11 +579,20 @@ class _AdminPenilaianSkemaState extends State<AdminPenilaianSkema> {
   final TextEditingController _searchSiswa = TextEditingController();
   final FocusNode _searchSiswaFocus = FocusNode();
   final Map<String, String> _status = {};
+  late final Stream<List<Map<String, String>>> _siswaStream;
+  late final Stream<List<Skema>> _skemaStream;
 
   Map<String, String>? _selectedSiswa;
   Skema? _selectedSkema;
   bool _loading = false;
   bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _siswaStream = _monitoringService.streamSiswa();
+    _skemaStream = _skemaService.streamSkema();
+  }
 
   @override
   void dispose() {
@@ -668,11 +684,11 @@ class _AdminPenilaianSkemaState extends State<AdminPenilaianSkema> {
         centerTitle: true,
       ),
       body: StreamBuilder<List<Map<String, String>>>(
-        stream: _monitoringService.streamSiswa(),
+        stream: _siswaStream,
         builder: (context, siswaSnap) {
           final siswaList = siswaSnap.data ?? [];
           return StreamBuilder<List<Skema>>(
-            stream: _skemaService.streamSkema(),
+            stream: _skemaStream,
             builder: (context, skemaSnap) {
               var skemaList = skemaSnap.data ?? [];
               skemaList = skemaList
@@ -711,9 +727,6 @@ class _AdminPenilaianSkemaState extends State<AdminPenilaianSkema> {
                           autocorrect: true,
                           onChanged: (_) {
                             setState(() {});
-                            if (!_searchSiswaFocus.hasFocus) {
-                              _searchSiswaFocus.requestFocus();
-                            }
                           },
                           decoration: const InputDecoration(
                             labelText: 'Cari nama, NISN, atau kelas',

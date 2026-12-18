@@ -26,10 +26,19 @@ class _AdminAttendanceRecapState extends State<AdminAttendanceRecap> {
   final MonitoringService _service = MonitoringService();
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
+  late final Stream<List<Map<String, String>>> _siswaStream;
+  late final Stream<List<AbsensiRecord>> _attendanceStream;
   String _search = '';
   String _period = 'Harian';
 
   static const _periods = ['Harian', 'Mingguan', 'Bulanan', 'Semua'];
+
+  @override
+  void initState() {
+    super.initState();
+    _siswaStream = _service.streamSiswa();
+    _attendanceStream = _service.streamAllAbsensi();
+  }
 
   @override
   void dispose() {
@@ -87,6 +96,25 @@ class _AdminAttendanceRecapState extends State<AdminAttendanceRecap> {
   ) async {
     try {
       final periodRecords = records.where(_isInPeriod).toList();
+      periodRecords.sort((a, b) => b.tanggal.compareTo(a.tanggal));
+
+      final exportStudents = <Map<String, String>>[];
+      final seenNisn = <String>{};
+      for (final item in siswa) {
+        final nisn = normalizeNisn(item['nisn']);
+        if (nisn.isEmpty || seenNisn.contains(nisn)) continue;
+        seenNisn.add(nisn);
+        exportStudents.add({
+          'nisn': nisn,
+          'nama': item['nama']?.trim().isNotEmpty == true
+              ? item['nama']!.trim()
+              : '-',
+          'kelas': item['kelas']?.trim().isNotEmpty == true
+              ? item['kelas']!.trim()
+              : '-',
+        });
+      }
+
       final excel = Excel.createExcel();
       final sheet = excel['Rekap Kehadiran'];
       excel.delete('Sheet1');
@@ -94,56 +122,23 @@ class _AdminAttendanceRecapState extends State<AdminAttendanceRecap> {
       sheet.appendRow([
         TextCellValue('No'),
         TextCellValue('Nama Siswa'),
-        TextCellValue('NISN'),
-        TextCellValue('Kelas'),
-        TextCellValue('Hadir'),
-        TextCellValue('Sakit'),
-        TextCellValue('Izin'),
-        TextCellValue('Alfa'),
-        TextCellValue('Periode'),
+        TextCellValue('Jumlah Hadir'),
       ]);
 
       var number = 1;
-      for (final item in siswa) {
-        final nisn = item['nisn'] ?? '';
+      for (final item in exportStudents) {
+        final nisn = normalizeNisn(item['nisn']);
         final studentRecords = periodRecords
-            .where((record) => record.nisn == nisn)
+            .where((record) => normalizeNisn(record.nisn) == nisn)
             .toList();
-        int count(String status) =>
-            studentRecords.where((record) => record.status == status).length;
+        int count(String status) => studentRecords
+            .where((record) => normalizeAbsensiStatus(record.status) == status)
+            .length;
 
         sheet.appendRow([
           IntCellValue(number++),
           TextCellValue(item['nama'] ?? '-'),
-          TextCellValue(nisn),
-          TextCellValue(item['kelas'] ?? '-'),
           IntCellValue(count('Hadir')),
-          IntCellValue(count('Sakit')),
-          IntCellValue(count('Izin')),
-          IntCellValue(count('Alfa')),
-          TextCellValue(_period),
-        ]);
-      }
-
-      final detailSheet = excel['Detail Kehadiran'];
-      detailSheet.appendRow([
-        TextCellValue('Nama Siswa'),
-        TextCellValue('NISN'),
-        TextCellValue('Kelas'),
-        TextCellValue('Tanggal'),
-        TextCellValue('Status'),
-        TextCellValue('Catatan'),
-      ]);
-      for (final record in periodRecords) {
-        final student = siswa.where((item) => item['nisn'] == record.nisn);
-        final kelas = student.isEmpty ? '-' : (student.first['kelas'] ?? '-');
-        detailSheet.appendRow([
-          TextCellValue(record.nama),
-          TextCellValue(record.nisn),
-          TextCellValue(kelas),
-          TextCellValue(fmtTanggal(record.tanggal)),
-          TextCellValue(record.status),
-          TextCellValue(record.catatan),
         ]);
       }
 
@@ -203,10 +198,10 @@ class _AdminAttendanceRecapState extends State<AdminAttendanceRecap> {
         centerTitle: true,
       ),
       body: StreamBuilder<List<Map<String, String>>>(
-        stream: _service.streamSiswa(),
+        stream: _siswaStream,
         builder: (context, siswaSnapshot) {
           return StreamBuilder<List<AbsensiRecord>>(
-            stream: _service.streamAllAbsensi(),
+            stream: _attendanceStream,
             builder: (context, absensiSnapshot) {
               if (siswaSnapshot.connectionState == ConnectionState.waiting ||
                   absensiSnapshot.connectionState == ConnectionState.waiting) {
@@ -248,9 +243,6 @@ class _AdminAttendanceRecapState extends State<AdminAttendanceRecap> {
                       autocorrect: true,
                       onChanged: (value) {
                         setState(() => _search = value);
-                        if (!_searchFocusNode.hasFocus) {
-                          _searchFocusNode.requestFocus();
-                        }
                       },
                       decoration: InputDecoration(
                         hintText: 'Cari nama, NISN, atau kelas...',
@@ -311,7 +303,7 @@ class _AdminAttendanceRecapState extends State<AdminAttendanceRecap> {
                         ),
                         const SizedBox(width: 8),
                         ElevatedButton.icon(
-                          onPressed: () => _downloadRecap(siswa, records),
+                          onPressed: () => _downloadRecap(filtered, records),
                           icon: const Icon(Icons.download, size: 18),
                           label: Text(
                             'Unduh',

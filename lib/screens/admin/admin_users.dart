@@ -25,9 +25,16 @@ class _AdminUsersState extends State<AdminUsers> {
   final _db = FirebaseFirestore.instance;
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
+  late final Stream<QuerySnapshot<Map<String, dynamic>>> _usersStream;
   String _roleFilter = 'Semua';
 
   static const _roleFilters = ['Semua', 'admin', 'guru', 'siswa'];
+
+  @override
+  void initState() {
+    super.initState();
+    _usersStream = _db.collection('users').snapshots();
+  }
 
   @override
   void dispose() {
@@ -81,8 +88,43 @@ class _AdminUsersState extends State<AdminUsers> {
       batch.delete(_db.collection('users').doc(docId));
       if (role == 'siswa') {
         final siswaId = nisn.isNotEmpty ? nisn : docId;
-        batch.delete(_db.collection('siswa').doc(siswaId));
+        final studentDocs = await _db.collection('siswa').get();
+        for (final studentDoc in studentDocs.docs) {
+          final studentData = studentDoc.data();
+          final studentNisn =
+              (studentData['nisn'] ?? studentData['nis'] ?? studentDoc.id)
+                  .toString()
+                  .trim();
+          final studentName = (studentData['nama'] ?? studentData['name'] ?? '')
+              .toString()
+              .trim();
+          if (studentNisn == siswaId ||
+              studentDoc.id == siswaId ||
+              studentNisn == docId ||
+              studentName == name) {
+            batch.delete(studentDoc.reference);
+          }
+        }
+
         batch.delete(_db.collection('attendance_devices').doc(siswaId));
+        batch.delete(_db.collection('attendance_devices').doc(docId));
+
+        final attendanceDocs = await _db.collection('absensi').get();
+        for (final attendanceDoc in attendanceDocs.docs) {
+          final attendanceData = attendanceDoc.data();
+          final attendanceNisn = (attendanceData['nisn'] ?? '')
+              .toString()
+              .trim();
+          final attendanceName = (attendanceData['nama'] ?? '')
+              .toString()
+              .trim();
+          if (attendanceNisn == siswaId ||
+              attendanceNisn == docId ||
+              attendanceNisn == nisn ||
+              attendanceName == name) {
+            batch.delete(attendanceDoc.reference);
+          }
+        }
       }
       await batch.commit();
       if (!mounted) return;
@@ -609,7 +651,7 @@ class _AdminUsersState extends State<AdminUsers> {
         centerTitle: true,
       ),
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-        stream: _db.collection('users').snapshots(),
+        stream: _usersStream,
         builder: (context, snap) {
           final users = snap.data?.docs ?? [];
           final query = _searchController.text.trim().toLowerCase();
