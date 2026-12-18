@@ -172,7 +172,7 @@ class _SkemaScreenState extends State<SkemaScreen> {
                             ),
                           ),
                           Text(
-                            'SMKN 9 Kolaka • ${list.length} skema tersedia',
+                            'SMKN 2 Kolaka • ${list.length} skema tersedia',
                             style: GoogleFonts.poppins(
                               color: cMuted,
                               fontSize: 10.5 * scale,
