@@ -14,6 +14,7 @@ import 'admin_skema.dart' show AdminPenilaianSkema;
 import 'admin_users.dart';
 import 'admin_attendance_settings.dart';
 import 'admin_attendance_recap.dart';
+import 'admin_install_screen.dart';
 import '../login_screen.dart';
 import '../../services/app_update_service.dart';
 
@@ -24,6 +25,7 @@ const cLight = Color(0xFFEDEFF9);
 const cInk = Color(0xFF3B3663);
 const cMuted = Color(0xFFA7AAC9);
 const cShadow = Color(0xFFD3D7EE);
+const cPink = Color(0xFFEC407A);
 
 class AdminDashboard extends StatefulWidget {
   final String role;
@@ -66,6 +68,14 @@ class _AdminDashboardState extends State<AdminDashboard> {
           'icon': Icons.manage_accounts,
           'color': const Color(0xFF43A047),
           'page': const AdminUsers(),
+        },
+      if (widget.role == 'admin')
+        {
+          'title': 'Cek Install Aplikasi',
+          'desc': 'Pantau instalasi, alasan, dan pengingat WA',
+          'icon': Icons.system_update_alt,
+          'color': cPink,
+          'page': const AdminInstallScreen(),
         },
       if (widget.role == 'admin')
         {

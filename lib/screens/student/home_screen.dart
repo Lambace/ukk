@@ -12,13 +12,14 @@ import '../../services/app_update_service.dart';
 import '../../services/kegiatan_service.dart';
 import '../../services/monitoring_service.dart';
 import '../../services/skema_service.dart';
+import '../../services/install_tracking_service.dart';
 import '../login_screen.dart';
 import 'skema_screen.dart' show SkemaScreen;
-import 'cbt_screen.dart' show CBTScreen;
 import 'guide_screen.dart' show GuideScreen;
 import 'self_assessment_screen.dart' show SelfAssessScreen;
-import 'wawancara_screen.dart' show WawancaraScreen;
 import 'monitoring_screen.dart' show MonitoringScreen;
+import 'wawancara_tkj_screen.dart' show WawancaraTkjScreen;
+import 'praktik_tkj_screen.dart' show PraktikTkjScreen;
 
 // ============================================================================
 // PALET WARNA
@@ -32,6 +33,7 @@ const cAccent = Color(0xFF6B6BF7);
 const cInk = Color(0xFF3B3663);
 const cMuted = Color(0xFFA7AAC9);
 const cShadow = Color(0xFFD3D7EE);
+const cPink = Color(0xFFEC407A);
 const cRed = Color(0xFFE5484D);
 const double kCurveRadius = 28.0;
 
@@ -853,6 +855,12 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    unawaited(
+      InstallTrackingService().heartbeat(
+        nisn: widget.studentNisn,
+        nama: widget.studentName,
+      ),
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       unawaited(
@@ -1182,19 +1190,6 @@ class _HomeScreenState extends State<HomeScreen> {
                                   scale,
                                 ),
                                 _menuTile(
-                                  Icons.computer,
-                                  const Color(0xFF2196F3),
-                                  'CBT',
-                                  'Ujian',
-                                  () => Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (_) => const CBTScreen(),
-                                    ),
-                                  ),
-                                  scale,
-                                ),
-                                _menuTile(
                                   Icons.menu_book,
                                   const Color(0xFF4CAF50),
                                   'Guide',
@@ -1222,14 +1217,28 @@ class _HomeScreenState extends State<HomeScreen> {
                                   scale,
                                 ),
                                 _menuTile(
-                                  Icons.mic,
-                                  const Color(0xFFEC407A),
+                                  Icons.chat,
+                                  cAccent,
+                                  'Latihan TKJ',
                                   'Wawancara',
-                                  'Interview',
                                   () => Navigator.push(
                                     context,
                                     MaterialPageRoute(
-                                      builder: (_) => const WawancaraScreen(),
+                                      builder: (_) =>
+                                          const WawancaraTkjScreen(),
+                                    ),
+                                  ),
+                                  scale,
+                                ),
+                                _menuTile(
+                                  Icons.build_circle,
+                                  cPink,
+                                  'Praktik',
+                                  'MikroTik',
+                                  () => Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => const PraktikTkjScreen(),
                                     ),
                                   ),
                                   scale,

@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../models/wawancara.dart';
 import '../../services/wawancara_service.dart';
+import 'admin_bank_soal_tkj_tab.dart';
 
 const cDark = Color(0xFF2B2559);
 const cAccent = Color(0xFF6B6BF7);
@@ -37,7 +38,7 @@ class AdminWawancara extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 2,
+      length: 3,
       child: Scaffold(
         backgroundColor: cLight,
         appBar: AppBar(
@@ -66,10 +67,13 @@ class AdminWawancara extends StatelessWidget {
             tabs: const [
               Tab(text: 'Jadwal Sesi'),
               Tab(text: 'Penilaian'),
+              Tab(text: 'Bank Soal'),
             ],
           ),
         ),
-        body: const TabBarView(children: [_JadwalTab(), _PenilaianTab()]),
+        body: const TabBarView(
+          children: [_JadwalTab(), _PenilaianTab(), AdminBankSoalTkjTab()],
+        ),
       ),
     );
   }
